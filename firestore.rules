@@ -1,0 +1,249 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitive helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrapAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'privatekaweesak@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isSafeOptionalUrl(val, maxLen) {
+      return val is string && val.size() <= maxLen && (val == '' || val.matches('^https://.*$'));
+    }
+
+    function isSafeOptionalImage(val, maxLen) {
+      return val is string && val.size() <= maxLen && (val == '' || val.matches('^(/|https://).*$'));
+    }
+
+    // Entity blueprint validators (create & update safe: no existing() or diff() inside)
+    function isValidAdminProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.role == 'admin'
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSiteSettings(data) {
+      return data.keys().hasAll([
+          'navStoryLabel', 'socialXUrl', 'socialFacebookUrl', 'socialInstagramUrl',
+          'showLatestSection', 'latestHeading',
+          'showLyricsSection', 'lyricsHeading',
+          'showStorySection', 'marqueeTopText', 'marqueeBottomRightPrefix',
+          'showCriticSection', 'criticHeading',
+          'showAllThingsSection', 'allThingsHeading',
+          'showManifestoQuote', 'manifestoQuote',
+          'showExpandingBanner', 'bannerKicker', 'bannerLineOne',
+          'bannerLineTwoPrefix', 'bannerLineTwoAccent',
+          'defaultPhotoCredit', 'footerCopyright',
+          'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'navStoryLabel', 'socialXUrl', 'socialFacebookUrl', 'socialInstagramUrl',
+          'showLatestSection', 'latestHeading',
+          'showLyricsSection', 'lyricsHeading',
+          'showStorySection', 'marqueeTopText', 'marqueeBottomRightPrefix',
+          'showCriticSection', 'criticHeading',
+          'showAllThingsSection', 'allThingsHeading',
+          'showManifestoQuote', 'manifestoQuote',
+          'showExpandingBanner', 'bannerKicker', 'bannerLineOne',
+          'bannerLineTwoPrefix', 'bannerLineTwoAccent',
+          'defaultPhotoCredit', 'footerCopyright',
+          'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.navStoryLabel is string && data.navStoryLabel.size() >= 1 && data.navStoryLabel.size() <= 40
+        && isSafeOptionalUrl(data.socialXUrl, 300)
+        && isSafeOptionalUrl(data.socialFacebookUrl, 300)
+        && isSafeOptionalUrl(data.socialInstagramUrl, 300)
+        && data.showLatestSection is bool
+        && data.latestHeading is string && data.latestHeading.size() >= 1 && data.latestHeading.size() <= 80
+        && data.showLyricsSection is bool
+        && data.lyricsHeading is string && data.lyricsHeading.size() >= 1 && data.lyricsHeading.size() <= 100
+        && data.showStorySection is bool
+        && data.marqueeTopText is string && data.marqueeTopText.size() >= 1 && data.marqueeTopText.size() <= 60
+        && data.marqueeBottomRightPrefix is string && data.marqueeBottomRightPrefix.size() >= 1 && data.marqueeBottomRightPrefix.size() <= 30
+        && data.showCriticSection is bool
+        && data.criticHeading is string && data.criticHeading.size() >= 1 && data.criticHeading.size() <= 80
+        && data.showAllThingsSection is bool
+        && data.allThingsHeading is string && data.allThingsHeading.size() >= 1 && data.allThingsHeading.size() <= 80
+        && data.showManifestoQuote is bool
+        && data.manifestoQuote is string && data.manifestoQuote.size() >= 1 && data.manifestoQuote.size() <= 240
+        && data.showExpandingBanner is bool
+        && data.bannerKicker is string && data.bannerKicker.size() >= 1 && data.bannerKicker.size() <= 80
+        && data.bannerLineOne is string && data.bannerLineOne.size() >= 1 && data.bannerLineOne.size() <= 60
+        && data.bannerLineTwoPrefix is string && data.bannerLineTwoPrefix.size() >= 1 && data.bannerLineTwoPrefix.size() <= 60
+        && data.bannerLineTwoAccent is string && data.bannerLineTwoAccent.size() >= 1 && data.bannerLineTwoAccent.size() <= 30
+        && data.defaultPhotoCredit is string && data.defaultPhotoCredit.size() >= 1 && data.defaultPhotoCredit.size() <= 60
+        && data.footerCopyright is string && data.footerCopyright.size() >= 1 && data.footerCopyright.size() <= 140
+        && isValidId(data.updatedBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidArticle(data, docId) {
+      return data.keys().hasAll([
+          'id', 'title', 'category', 'status', 'author', 'date', 'readTime',
+          'excerpt', 'body', 'ownerUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'category', 'status', 'author', 'date', 'readTime',
+          'image', 'inlineImage', 'inlineCaption', 'heroBgText', 'leadHeading',
+          'excerpt', 'body', 'callouts', 'bulletHighlights',
+          'originalLyrics', 'thaiLyrics', 'tags', 'sortOrder',
+          'ownerUid', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id == docId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 240
+        && data.category in [
+          'THE LATEST', 'LYRICS', 'THE STORY', 'THE CRITIC', 'THE INTERVIEW',
+          'HOW TO', 'BTS ANNIVERSARY', 'IN K-POP SCENE', 'THE LETTER', 'สุนทรพจน์ BTS'
+        ]
+        && data.status in ['published', 'draft']
+        && data.author is string && data.author.size() >= 1 && data.author.size() <= 80
+        && data.date is string && data.date.size() >= 1 && data.date.size() <= 60
+        && data.readTime is string && data.readTime.size() >= 1 && data.readTime.size() <= 40
+        && (!('image' in data) || isSafeOptionalImage(data.image, 500))
+        && (!('inlineImage' in data) || isSafeOptionalImage(data.inlineImage, 500))
+        && (!('inlineCaption' in data) || (data.inlineCaption is string && data.inlineCaption.size() <= 120))
+        && (!('heroBgText' in data) || (data.heroBgText is string && data.heroBgText.size() <= 40))
+        && (!('leadHeading' in data) || (data.leadHeading is string && data.leadHeading.size() <= 320))
+        && data.excerpt is string && data.excerpt.size() >= 1 && data.excerpt.size() <= 500
+        && data.body is list && data.body.size() >= 1 && data.body.size() <= 80
+        && data.body[0] is string && data.body[0].size() <= 5000
+        && (!('callouts' in data) || (data.callouts is list && data.callouts.size() <= 10 && (data.callouts.size() == 0 || data.callouts[0] is map)))
+        && (!('bulletHighlights' in data) || (data.bulletHighlights is list && data.bulletHighlights.size() <= 20 && (data.bulletHighlights.size() == 0 || data.bulletHighlights[0] is map)))
+        && (!('originalLyrics' in data) || (data.originalLyrics is list && data.originalLyrics.size() <= 30 && (data.originalLyrics.size() == 0 || data.originalLyrics[0] is map)))
+        && (!('thaiLyrics' in data) || (data.thaiLyrics is list && data.thaiLyrics.size() <= 30 && (data.thaiLyrics.size() == 0 || data.thaiLyrics[0] is map)))
+        && (!('tags' in data) || (data.tags is list && data.tags.size() <= 10 && (data.tags.size() == 0 || data.tags[0] is string)))
+        && (!('sortOrder' in data) || data.sortOrder is number)
+        && isValidId(data.ownerUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Admins collection
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isAdmin() || (isVerifiedUser() && request.auth.uid == adminId));
+      allow list: if isAdmin();
+      allow create: if isValidId(adminId)
+        && isVerifiedUser()
+        && isValidAdminProfile(incoming())
+        && incoming().uid == adminId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isAdmin() || (incoming().uid == request.auth.uid && isBootstrapAdmin()));
+      allow update: if isValidId(adminId)
+        && isVerifiedUser()
+        && isValidAdminProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().role == existing().role
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+        && isAdmin();
+      allow delete: if isValidId(adminId)
+        && isAdmin()
+        && adminId != request.auth.uid
+        && existing().email != 'privatekaweesak@gmail.com';
+    }
+
+    // Global Site Settings (`main`)
+    match /siteSettings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'main';
+      allow list: if false;
+      allow create: if isValidId(settingId)
+        && settingId == 'main'
+        && isVerifiedUser()
+        && isValidSiteSettings(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isValidId(settingId)
+        && settingId == 'main'
+        && isVerifiedUser()
+        && isValidSiteSettings(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'navStoryLabel', 'socialXUrl', 'socialFacebookUrl', 'socialInstagramUrl',
+          'showLatestSection', 'latestHeading',
+          'showLyricsSection', 'lyricsHeading',
+          'showStorySection', 'marqueeTopText', 'marqueeBottomRightPrefix',
+          'showCriticSection', 'criticHeading',
+          'showAllThingsSection', 'allThingsHeading',
+          'showManifestoQuote', 'manifestoQuote',
+          'showExpandingBanner', 'bannerKicker', 'bannerLineOne',
+          'bannerLineTwoPrefix', 'bannerLineTwoAccent',
+          'defaultPhotoCredit', 'footerCopyright',
+          'updatedBy', 'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if false;
+    }
+
+    // Editorial Articles Collection
+    match /articles/{articleId} {
+      allow get: if isValidId(articleId) && (existing().status == 'published' || isAdmin());
+      allow list: if existing().status == 'published' || isAdmin();
+      allow create: if isValidId(articleId)
+        && isVerifiedUser()
+        && isValidArticle(incoming(), articleId)
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isValidId(articleId)
+        && isVerifiedUser()
+        && isValidArticle(incoming(), articleId)
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'category', 'status', 'author', 'date', 'readTime',
+          'image', 'inlineImage', 'inlineCaption', 'heroBgText', 'leadHeading',
+          'excerpt', 'body', 'callouts', 'bulletHighlights',
+          'originalLyrics', 'thaiLyrics', 'tags', 'sortOrder', 'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isValidId(articleId) && isAdmin();
+    }
+  }
+}

@@ -1,0 +1,131 @@
+@import "tailwindcss";
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: #ffffff;
+    color: #111111;
+    font-family: 'Prompt', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+
+  body {
+    background-color: #ffffff;
+    color: #111111;
+    overflow-x: clip;
+  }
+}
+
+/* CANDYCLOVER Outlined Marquee Typography for White & Purple Theme */
+.cc-outline-text {
+  color: transparent;
+  -webkit-text-stroke: 1.25px rgba(17, 17, 17, 0.28);
+  transition: color 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+    -webkit-text-stroke-color 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.cc-marquee-group:hover .cc-outline-text,
+.cc-outline-text:hover {
+  color: #7c3aed;
+  -webkit-text-stroke-color: transparent;
+}
+
+.cc-outline-text-subtle {
+  color: transparent;
+  -webkit-text-stroke: 1.25px rgba(124, 58, 237, 0.32);
+  transition: color 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+    -webkit-text-stroke-color 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.cc-marquee-group:hover .cc-outline-text-subtle {
+  color: #7c3aed;
+  -webkit-text-stroke-color: transparent;
+}
+
+@keyframes cc-marquee-ltr {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes cc-marquee-rtl {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes cc-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-marquee-ltr {
+  animation: cc-marquee-ltr 46s linear infinite;
+}
+
+.animate-marquee-rtl {
+  animation: cc-marquee-rtl 32s linear infinite;
+}
+
+.animate-spin-slow {
+  animation: cc-spin 18s linear infinite;
+}
+
+.animate-spin-slow-reverse {
+  animation: cc-spin 18s linear infinite reverse;
+}
+
+.cc-marquee-group:hover .animate-marquee-ltr,
+.cc-marquee-group:hover .animate-marquee-rtl {
+  animation-play-state: paused;
+}
+
+/* Animated underline effect expanding smoothly from center across all wrapped lines */
+.cc-underline-link {
+  display: inline;
+  padding-bottom: 2px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  background-image: linear-gradient(currentColor, currentColor);
+  background-position: 50% 100%;
+  background-repeat: no-repeat;
+  background-size: 0% 1.5px;
+  transition: background-size 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    color 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.group:hover .cc-underline-link,
+.group[data-armed="true"] .cc-underline-link,
+.cc-underline-link:hover {
+  background-size: 100% 1.5px;
+}
+
+/* Hide horizontal scrollbar for carousel */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-marquee-ltr,
+  .animate-marquee-rtl,
+  .animate-spin-slow,
+  .animate-spin-slow-reverse {
+    animation: none !important;
+  }
+}

@@ -1,0 +1,362 @@
+{
+  "entities": {
+    "AdminProfile": {
+      "title": "AdminProfile",
+      "description": "Authorized administrator account mapped by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "role", "createdAt", "updatedAt"]
+    },
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Global customizable text, branding, section headings, visibility toggles, and links for PRIZE FOR DICE.",
+      "type": "object",
+      "properties": {
+        "navStoryLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "socialXUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "pattern": "^(|https://.*)$"
+        },
+        "socialFacebookUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "pattern": "^(|https://.*)$"
+        },
+        "socialInstagramUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "pattern": "^(|https://.*)$"
+        },
+        "showLatestSection": {
+          "type": "boolean"
+        },
+        "latestHeading": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "showLyricsSection": {
+          "type": "boolean"
+        },
+        "lyricsHeading": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "showStorySection": {
+          "type": "boolean"
+        },
+        "marqueeTopText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "marqueeBottomRightPrefix": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "showCriticSection": {
+          "type": "boolean"
+        },
+        "criticHeading": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "showAllThingsSection": {
+          "type": "boolean"
+        },
+        "allThingsHeading": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "showManifestoQuote": {
+          "type": "boolean"
+        },
+        "manifestoQuote": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "showExpandingBanner": {
+          "type": "boolean"
+        },
+        "bannerKicker": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "bannerLineOne": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "bannerLineTwoPrefix": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "bannerLineTwoAccent": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "defaultPhotoCredit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "footerCopyright": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "navStoryLabel",
+        "socialXUrl",
+        "socialFacebookUrl",
+        "socialInstagramUrl",
+        "showLatestSection",
+        "latestHeading",
+        "showLyricsSection",
+        "lyricsHeading",
+        "showStorySection",
+        "marqueeTopText",
+        "marqueeBottomRightPrefix",
+        "showCriticSection",
+        "criticHeading",
+        "showAllThingsSection",
+        "allThingsHeading",
+        "showManifestoQuote",
+        "manifestoQuote",
+        "showExpandingBanner",
+        "bannerKicker",
+        "bannerLineOne",
+        "bannerLineTwoPrefix",
+        "bannerLineTwoAccent",
+        "defaultPhotoCredit",
+        "footerCopyright",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ArticleRecord": {
+      "title": "ArticleRecord",
+      "description": "CMS-managed editorial article, lyric translation, story, or guide.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "THE LATEST",
+            "LYRICS",
+            "THE STORY",
+            "THE CRITIC",
+            "THE INTERVIEW",
+            "HOW TO",
+            "BTS ANNIVERSARY",
+            "IN K-POP SCENE",
+            "THE LETTER",
+            "สุนทรพจน์ BTS"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["published", "draft"]
+        },
+        "author": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "date": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "readTime": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "image": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "inlineImage": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "inlineCaption": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "heroBgText": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "leadHeading": {
+          "type": "string",
+          "maxLength": 320
+        },
+        "excerpt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "body": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 5000
+          }
+        },
+        "callouts": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "bulletHighlights": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "originalLyrics": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "thaiLyrics": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 60
+          }
+        },
+        "sortOrder": {
+          "type": "number"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "category",
+        "status",
+        "author",
+        "date",
+        "readTime",
+        "excerpt",
+        "body",
+        "ownerUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": {
+        "$ref": "#/entities/AdminProfile"
+      },
+      "description": "Authorized admin users allowed to write site settings and articles."
+    },
+    "/siteSettings/{settingId}": {
+      "schema": {
+        "$ref": "#/entities/SiteSettings"
+      },
+      "description": "Global PRIZE FOR DICE site configuration document (`main`)."
+    },
+    "/articles/{articleId}": {
+      "schema": {
+        "$ref": "#/entities/ArticleRecord"
+      },
+      "description": "Editorial articles, lyric translations, stories, critics, and guides."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "CANDYCLOVER",
+  "description": "CANDYCLOVER ✷ A refined lens on a living legacy. Independent BTS editorial archive, Thai lyrics translations, essays, and curated literature.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
