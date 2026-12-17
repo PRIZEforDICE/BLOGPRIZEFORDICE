@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, ShieldAlert, X } from 'lucide-react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { auth, signOutAdmin } from './firebase';
@@ -171,6 +171,7 @@ export default function App() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [checkingAdmin, setCheckingAdmin] = useState(false);
   const [editMode, setEditMode] = useState(false);
+  const [adminDeniedNotice, setAdminDeniedNotice] = useState<string | null>(null);
 
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
   const [publishedArticles, setPublishedArticles] = useState<CmsArticle[]>([]);
@@ -226,6 +227,14 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (!adminDeniedNotice) return;
+    const timer = window.setTimeout(() => {
+      setAdminDeniedNotice(null);
+    }, 6500);
+    return () => window.clearTimeout(timer);
+  }, [adminDeniedNotice]);
+
+  useEffect(() => {
     let active = true;
     async function checkAdminRole() {
       if (!authReady) return;
@@ -241,6 +250,7 @@ export default function App() {
         if (!active) return;
         setIsAdmin(verified);
         if (verified) {
+          setAdminDeniedNotice(null);
           const allDocs = await fetchAllArticlesForAdmin();
           if (active) setAdminArticles(allDocs);
           setShowAdminAuthModal((wasOpen) => {
@@ -249,11 +259,43 @@ export default function App() {
           });
         } else {
           setEditMode(false);
+          setAdminArticles([]);
+          setShowAdminAuthModal(false);
+          setArchiveModal(null);
+          setSelectedEntry(null);
+          setIsAdminRoute(false);
+          setIsDiscographyRoute(false);
+          setIsLatestRoute(false);
+          setIsCriticRoute(false);
+          setIsAllThingsRoute(false);
+          setReturnRoute('home');
+          if (window.location.pathname !== '/' || window.location.search) {
+            window.history.replaceState({}, '', '/');
+          }
+          window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+          setAdminDeniedNotice('ขออภัย คุณไม่มีสิทธิ์ในฐานะแอดมิน');
+          void signOutAdmin().catch(() => {});
         }
       } catch {
         if (active) {
           setIsAdmin(false);
           setEditMode(false);
+          setAdminArticles([]);
+          setShowAdminAuthModal(false);
+          setArchiveModal(null);
+          setSelectedEntry(null);
+          setIsAdminRoute(false);
+          setIsDiscographyRoute(false);
+          setIsLatestRoute(false);
+          setIsCriticRoute(false);
+          setIsAllThingsRoute(false);
+          setReturnRoute('home');
+          if (window.location.pathname !== '/' || window.location.search) {
+            window.history.replaceState({}, '', '/');
+          }
+          window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+          setAdminDeniedNotice('ขออภัย คุณไม่มีสิทธิ์ในฐานะแอดมิน');
+          void signOutAdmin().catch(() => {});
         }
       } finally {
         if (active) setCheckingAdmin(false);
@@ -2304,6 +2346,41 @@ export default function App() {
         onClose={() => setShowAdminAuthModal(false)}
         onOpenFullDashboard={navigateToAdmin}
       />
+
+      <AnimatePresence>
+        {adminDeniedNotice && (
+          <motion.div
+            key="admin-denied-alert"
+            initial={{ opacity: 0, y: -16, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -12, scale: 0.97 }}
+            transition={{ duration: 0.28, ease: [0.19, 1, 0.22, 1] }}
+            role="alert"
+            aria-live="assertive"
+            className="fixed top-20 left-1/2 -translate-x-1/2 z-[95] w-[calc(100%-2rem)] max-w-md rounded-2xl bg-[#111111] text-white border border-white/15 shadow-[0_20px_50px_rgba(17,17,17,0.28)] px-4 py-3.5 flex items-start gap-3"
+          >
+            <span className="mt-0.5 w-8 h-8 rounded-full bg-red-500/20 text-red-400 inline-flex items-center justify-center shrink-0">
+              <ShieldAlert className="w-4 h-4" />
+            </span>
+            <div className="flex-1 min-w-0">
+              <div className="text-sm font-semibold text-white leading-snug">
+                {adminDeniedNotice}
+              </div>
+              <div className="mt-0.5 text-xs text-white/70 leading-relaxed">
+                บัญชีนี้ยังไม่ได้รับสิทธิ์ผู้ดูแลเว็บไซต์ ระบบได้พากลับมายังหน้าหลักแล้ว
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setAdminDeniedNotice(null)}
+              aria-label="ปิดการแจ้งเตือน"
+              className="w-7 h-7 rounded-full text-white/60 hover:text-white hover:bg-white/10 inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
           </motion.div>
         )}
       </AnimatePresence>

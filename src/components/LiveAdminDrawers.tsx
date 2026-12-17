@@ -839,7 +839,6 @@ export const QuickAdminAuthModal: React.FC<QuickAdminAuthModalProps> = ({
   onOpenFullDashboard,
 }) => {
   const [authError, setAuthError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
 
   useBodyScrollLock(isOpen);
 
@@ -851,18 +850,6 @@ export const QuickAdminAuthModal: React.FC<QuickAdminAuthModalProps> = ({
       setAuthError(
         err instanceof Error ? err.message : 'เข้าสู่ระบบไม่สำเร็จ กรุณาลองใหม่'
       );
-    }
-  };
-
-  const handleCopyIdentity = async () => {
-    if (!user) return;
-    const text = `UID: ${user.uid}\nEmail: ${user.email || ''}\nName: ${user.displayName || ''}`;
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Fallback ignored
     }
   };
 
@@ -956,29 +943,8 @@ export const QuickAdminAuthModal: React.FC<QuickAdminAuthModalProps> = ({
             </button>
           </div>
         ) : (
-          <div className="space-y-4">
-            <div className="px-4 py-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1.5">
-              <div className="font-semibold">บัญชีนี้ยังไม่มียศแอดมิน</div>
-              <div>อีเมล: {user.email}</div>
-              <div className="font-mono break-all text-[11px]">UID: {user.uid}</div>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={handleCopyIdentity}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-full bg-[#111111] text-white text-xs font-semibold hover:bg-[#7C3AED] active:scale-[0.98] transition-all cursor-pointer"
-              >
-                {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copied ? 'คัดลอกแล้ว' : 'คัดลอก UID ส่งให้แอดมินหลัก'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => signOutAdmin()}
-                className="py-2.5 px-4 rounded-full border border-neutral-200 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 active:scale-[0.98] transition-all cursor-pointer"
-              >
-                สลับบัญชี
-              </button>
-            </div>
+          <div className="py-6 text-center text-xs text-neutral-500">
+            ขออภัย คุณไม่มีสิทธิ์ในฐานะแอดมิน กำลังพากลับหน้าหลัก...
           </div>
         )}
         </div>

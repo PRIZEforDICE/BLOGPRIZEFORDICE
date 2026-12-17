@@ -182,7 +182,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const [newAdminEmail, setNewAdminEmail] = useState('');
   const [newAdminName, setNewAdminName] = useState('');
   const [savingAdminRole, setSavingAdminRole] = useState(false);
-  const [copiedUid, setCopiedUid] = useState(false);
 
   useEffect(() => {
     setSettingsDraft(siteSettings);
@@ -824,13 +823,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     }
   };
 
-  const handleCopyUid = () => {
-    if (!user) return;
-    navigator.clipboard?.writeText(user.uid);
-    setCopiedUid(true);
-    setTimeout(() => setCopiedUid(false), 1800);
-  };
-
   if (!authReady || checkingAdmin) {
     return (
       <div className="min-h-screen bg-white text-[#111111] flex items-center justify-center p-6">
@@ -920,72 +912,19 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
   if (!isAdmin) {
     return (
-      <div className="min-h-screen bg-white text-[#111111] flex items-center justify-center p-5">
-        <div className="max-w-md w-full bg-white border border-black/[0.08] rounded-[28px] shadow-[0_24px_60px_rgba(17,17,17,0.08)] overflow-hidden">
-          <div className="px-6 py-5 border-b border-neutral-100 flex items-center justify-between gap-4">
-            <div className="h-9 w-[148px] overflow-hidden shrink-0">
-              <img
-                src="/assets/aistudio/PRIZEFORDICE_BLOG_NEWLOGO_BK_92fcc448.png"
-                alt="PRIZE FOR DICE | BLOG"
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-cover object-[50%_48.5%] scale-[1.18]"
-              />
-            </div>
-            <button
-              type="button"
-              onClick={onBackToSite}
-              aria-label="กลับหน้าเว็บไซต์"
-              className="w-9 h-9 rounded-[10px] border border-neutral-200 text-neutral-600 hover:text-[#111111] inline-flex items-center justify-center cursor-pointer shrink-0"
-            >
-              <X className="w-4 h-4" />
-            </button>
+      <div className="min-h-screen bg-white text-[#111111] flex items-center justify-center p-6">
+        <div className="text-center space-y-4">
+          <div className="h-10 w-[166px] overflow-hidden mx-auto">
+            <img
+              src="/assets/aistudio/PRIZEFORDICE_BLOG_NEWLOGO_BK_92fcc448.png"
+              alt="PRIZE FOR DICE | BLOG"
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover object-[50%_48.5%] scale-[1.18]"
+            />
           </div>
-
-          <div className="p-6 space-y-5">
-            <div>
-              <h1 className="text-lg font-bold text-[#111111]">
-                บัญชีนี้ยังไม่ได้รับยศแอดมิน
-              </h1>
-              <p className="mt-1.5 text-sm text-neutral-600 leading-relaxed">
-                คุณเข้าสู่ระบบด้วย <span className="font-semibold text-[#111111]">{user.email}</span>{' '}
-                กรุณาเข้าสู่ระบบด้วย {ADMIN_BOOTSTRAP_EMAIL} หรือส่ง UID ด้านล่างให้แอดมินหลักเพิ่มสิทธิ์
-              </p>
-            </div>
-
-            <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-[12px] bg-[#FAFAFA] border border-neutral-200">
-              <span className="text-[11px] font-mono text-neutral-700 truncate">
-                UID: {user.uid}
-              </span>
-              <button
-                type="button"
-                onClick={handleCopyUid}
-                className="text-xs font-medium text-[#7C3AED] inline-flex items-center gap-1 cursor-pointer shrink-0"
-              >
-                <Copy className="w-3.5 h-3.5" />
-                <span>{copiedUid ? 'คัดลอกแล้ว' : 'คัดลอก'}</span>
-              </button>
-            </div>
-
-            <div className="flex flex-col sm:flex-row gap-2.5">
-              <button
-                type="button"
-                onClick={async () => {
-                  await signOutAdmin();
-                  await handleLogin();
-                }}
-                className="flex-1 py-2.5 px-5 rounded-[10px] bg-[#111111] hover:bg-[#7C3AED] text-white text-xs font-semibold transition-all cursor-pointer"
-              >
-                เปลี่ยนบัญชี Google
-              </button>
-              <button
-                type="button"
-                onClick={onBackToSite}
-                className="flex-1 py-2.5 px-5 rounded-[10px] border border-neutral-200 hover:border-[#111111] text-neutral-700 text-xs font-semibold transition-all cursor-pointer"
-              >
-                กลับหน้าเว็บไซต์
-              </button>
-            </div>
-          </div>
+          <p className="text-xs text-neutral-500">
+            กำลังตรวจสอบสิทธิ์และพากลับสู่หน้าหลัก...
+          </p>
         </div>
       </div>
     );
