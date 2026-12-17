@@ -2,6 +2,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, Pencil, Share2 } from 'lucide-react';
 import { motion, useScroll, useSpring, useTransform } from 'motion/react';
 import { EditorialEntry } from '../data/candycloverData';
+import {
+  getArticleShareUrl,
+  getCategoryDisplayLabel,
+  SiteCategoryItem,
+} from '../types/cms';
 import { EditorialArtwork } from './EditorialArtwork';
 import { SequentialUnderlineText } from './SequentialUnderlineText';
 import { useTouchBlogSelect } from '../hooks/useTouchBlogSelect';
@@ -10,8 +15,10 @@ import { renderRichBodyBlocks } from '../utils/richText';
 interface ArticlePageProps {
   entry: EditorialEntry;
   relatedEntries: EditorialEntry[];
+  categories?: SiteCategoryItem[];
   defaultPhotoCredit?: string;
   isAdmin?: boolean;
+  previewMode?: boolean;
   onEditArticle?: (entry: EditorialEntry) => void;
   onBack: () => void;
   backLabel?: string;
@@ -21,8 +28,10 @@ interface ArticlePageProps {
 export const ArticlePage: React.FC<ArticlePageProps> = ({
   entry,
   relatedEntries,
+  categories,
   defaultPhotoCredit = 'Cr. DICE / PRIZE FOR DICE',
   isAdmin = false,
+  previewMode = false,
   onEditArticle,
   onBack,
   backLabel = 'กลับหน้าหลัก',
@@ -52,7 +61,7 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
     } else {
       setHeroLoaded(false);
     }
-  }, [entry.id]);
+  }, [entry.id, entry.image]);
 
   // Fade hero headline, author & scroll indicator out smoothly as user scrolls down
   const titleOpacity = useTransform(smoothHeroProgress, [0, 0.42], [1, 0]);
@@ -68,8 +77,8 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
   const bodyImage = entry.inlineImage || entry.image;
 
   const handleShare = () => {
-    const shareUrl = window.location.href;
-    navigator.clipboard?.writeText(`${entry.title} — PRIZE FOR DICE (${shareUrl})`);
+    const shareUrl = getArticleShareUrl(entry.id);
+    navigator.clipboard?.writeText(shareUrl);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -79,13 +88,15 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
       {/* FULLSCREEN HERO BANNER */}
       <section
         ref={heroSectionRef}
-        className="relative min-h-[100svh] w-full overflow-hidden flex flex-col items-center justify-center bg-[#121016]"
+        className={`relative w-full overflow-hidden flex flex-col items-center justify-center bg-[#121016] ${
+          previewMode ? 'min-h-[540px] py-20' : 'min-h-[100svh]'
+        }`}
       >
         {/* Fullscreen Hero Photography Layer with Measured Editorial Contrast Scrim */}
         <motion.div
           aria-hidden="true"
           className="absolute inset-0 will-change-transform"
-          style={{ scale: bgScale }}
+          style={previewMode ? undefined : { scale: bgScale }}
         >
           <img
             ref={heroImgRef}
@@ -94,7 +105,7 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
             referrerPolicy="no-referrer"
             onLoad={() => setHeroLoaded(true)}
             className={`w-full h-full object-cover object-center transition-all duration-[2100ms] ease-[cubic-bezier(0.12,1,0.24,1)] ${
-              heroLoaded ? 'opacity-85 scale-100' : 'opacity-0 scale-105'
+              heroLoaded || previewMode ? 'opacity-85 scale-100' : 'opacity-0 scale-105'
             }`}
           />
           <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/35 to-black/82" />
@@ -103,23 +114,27 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
         {/* Centered Title Block (graceful staggered entrance + fades cleanly on scroll) */}
         <motion.div
           className="relative z-10 max-w-4xl mx-auto px-5 sm:px-8 pt-20 pb-12 text-center flex flex-col items-center gap-5 will-change-transform"
-          style={{
-            opacity: titleOpacity,
-            y: titleTranslateY,
-            pointerEvents: titlePointerEvents,
-          }}
+          style={
+            previewMode
+              ? undefined
+              : {
+                  opacity: titleOpacity,
+                  y: titleTranslateY,
+                  pointerEvents: titlePointerEvents,
+                }
+          }
         >
           <motion.span
-            initial={{ opacity: 0, y: 14 }}
+            initial={previewMode ? false : { opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 1.5, delay: 0.14, ease: [0.12, 1, 0.24, 1] }}
             className="text-xs font-medium tracking-[0.2em] uppercase text-white/80"
           >
-            {entry.category}
+            {getCategoryDisplayLabel(entry.category, categories)}
           </motion.span>
 
           <motion.h1
-            initial={{ opacity: 0, y: 24 }}
+            initial={previewMode ? false : { opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 1.9, delay: 0.26, ease: [0.12, 1, 0.24, 1] }}
             className="text-2xl sm:text-4xl lg:text-[48px] font-bold text-white leading-[1.3] max-w-3xl text-balance drop-shadow-[0_2px_20px_rgba(0,0,0,0.45)]"
@@ -129,7 +144,7 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
 
           {/* Clean Unboxed Editorial Byline */}
           <motion.div
-            initial={{ opacity: 0, y: 18 }}
+            initial={previewMode ? false : { opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 1.7, delay: 0.42, ease: [0.12, 1, 0.24, 1] }}
             className="flex flex-wrap items-center justify-center gap-2 text-xs text-white/85 pt-2"
@@ -143,20 +158,22 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
         </motion.div>
 
         {/* Bottom-center animated scroll indicator */}
-        <motion.button
-          type="button"
-          onClick={() =>
-            document.getElementById('article-body')?.scrollIntoView({ behavior: 'smooth' })
-          }
-          aria-label="เลื่อนลงเพื่ออ่านเนื้อหา"
-          className="absolute bottom-7 left-1/2 -translate-x-1/2 z-10 w-6 h-10 rounded-full border border-white/75 flex justify-center pt-2 hover:border-white transition-colors cursor-pointer"
-          style={{
-            opacity: titleOpacity,
-            pointerEvents: titlePointerEvents,
-          }}
-        >
-          <span className="w-1 h-2 rounded-full bg-white animate-bounce" />
-        </motion.button>
+        {!previewMode && (
+          <motion.button
+            type="button"
+            onClick={() =>
+              document.getElementById('article-body')?.scrollIntoView({ behavior: 'smooth' })
+            }
+            aria-label="เลื่อนลงเพื่ออ่านเนื้อหา"
+            className="absolute bottom-7 left-1/2 -translate-x-1/2 z-10 w-6 h-10 rounded-full border border-white/75 flex justify-center pt-2 hover:border-white transition-colors cursor-pointer"
+            style={{
+              opacity: titleOpacity,
+              pointerEvents: titlePointerEvents,
+            }}
+          >
+            <span className="w-1 h-2 rounded-full bg-white animate-bounce" />
+          </motion.button>
+        )}
 
         {/* Bottom-left rounded editorial back control */}
         <button
@@ -168,7 +185,7 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
           <span>{backLabel}</span>
         </button>
 
-        {isAdmin && onEditArticle && (
+        {isAdmin && onEditArticle && !previewMode && (
           <button
             type="button"
             onClick={() => onEditArticle(entry)}
@@ -184,7 +201,9 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
           type="button"
           onClick={handleShare}
           aria-label="แชร์บทความ"
-          className="fixed bottom-6 right-5 sm:right-8 z-40 inline-flex items-center justify-center w-11 h-11 rounded-[12px] bg-[#111111] hover:bg-[#7C3AED] text-white border border-white/15 shadow-lg active:scale-[0.95] transition-all duration-500 cursor-pointer"
+          className={`${
+            previewMode ? 'absolute bottom-6 right-5 sm:right-8 z-20' : 'fixed bottom-6 right-5 sm:right-8 z-40'
+          } inline-flex items-center justify-center w-11 h-11 rounded-[12px] bg-[#111111] hover:bg-[#7C3AED] text-white border border-white/15 shadow-lg active:scale-[0.95] transition-all duration-500 cursor-pointer`}
         >
           {copied ? <Check className="w-4 h-4" /> : <Share2 className="w-4 h-4" />}
         </button>
@@ -387,7 +406,7 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
                   <div className="p-5 sm:p-6 space-y-2.5 flex-1 flex flex-col justify-between">
                     <div className="space-y-1.5">
                       <div className="text-[11px] font-medium uppercase tracking-wider text-neutral-500">
-                        {rel.category}
+                        {getCategoryDisplayLabel(rel.category, categories)}
                       </div>
                       <h4 className="text-[17px] sm:text-[19px] font-semibold text-[#111111] group-hover:text-[#7C3AED] group-data-[armed=true]:text-[#7C3AED] transition-colors duration-700 leading-[1.46]">
                         <SequentialUnderlineText text={rel.title} />

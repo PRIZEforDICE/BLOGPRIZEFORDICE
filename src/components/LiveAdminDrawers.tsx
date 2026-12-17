@@ -33,14 +33,17 @@ import {
   SiteSettings,
 } from '../types/cms';
 import { ClassicArticleEditor } from './ClassicArticleEditor';
+import { FullScreenArticleStudio } from './FullScreenArticleStudio';
 
 /* =========================================================================
- * 1. Quick Article Studio Drawer (Slide-over editor over live site)
+ * 1. Full-Screen Article Studio Drawer (Live Site Quick Editor)
  * ========================================================================= */
 
 interface QuickArticleDrawerProps {
   article: CmsArticle | null;
   user: User | null;
+  siteSettings?: SiteSettings;
+  relatedEntries?: EditorialEntry[];
   onClose: () => void;
   onSaved: (saved: CmsArticle) => Promise<void> | void;
   onDeleted: () => Promise<void> | void;
@@ -51,6 +54,8 @@ interface QuickArticleDrawerProps {
 export const QuickArticleDrawer: React.FC<QuickArticleDrawerProps> = ({
   article,
   user,
+  siteSettings = DEFAULT_SITE_SETTINGS,
+  relatedEntries = [],
   onClose,
   onSaved,
   onDeleted,
@@ -150,76 +155,37 @@ export const QuickArticleDrawer: React.FC<QuickArticleDrawerProps> = ({
             </motion.div>
           )}
 
-          {/* Main Animated Slide-Over Drawer (kept mounted while peeking so draft state stays intact) */}
-          <motion.div
-            key="quick-article-drawer"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: peeking ? 0 : 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-            className={`fixed inset-0 z-[70] flex justify-end bg-black/45 backdrop-blur-sm ${
-              peeking ? 'pointer-events-none' : ''
-            }`}
+          {/* Main Full-Screen Studio (kept mounted while peeking so draft state stays intact) */}
+          <div
+            className={
+              peeking
+                ? 'pointer-events-none opacity-0 fixed inset-0 z-[70]'
+                : 'fixed inset-0 z-[75]'
+            }
             aria-hidden={peeking}
           >
-            <div className="fixed inset-0" onClick={handleClose} aria-hidden="true" />
-            <motion.aside
-              initial={{ x: '100%' }}
-              animate={{ x: peeking ? '100%' : 0 }}
-              exit={{ x: '100%' }}
-              transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
-              className="relative z-10 w-full max-w-6xl bg-[#FAFAFA] h-full overflow-y-auto overscroll-contain shadow-2xl border-l border-neutral-200 flex flex-col"
-            >
-              <div className="sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-neutral-200 px-6 py-4 flex items-center justify-between gap-4">
-                <div className="min-w-0">
-                  <div className="text-[11px] font-medium text-neutral-500">
-                    ห้องเขียนบทความ
-                  </div>
-                  <h2 className="text-base sm:text-lg font-bold text-[#111111] truncate">
-                    {article.title || (isNew ? 'เขียนบทความใหม่' : 'แก้ไขบทความ')}
-                  </h2>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setPeeking(true)}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-neutral-200 bg-white text-xs font-medium text-[#111111] hover:bg-[#111111] hover:text-white hover:border-[#111111] active:scale-[0.97] transition-all cursor-pointer"
-                  >
-                    <Eye className="w-3.5 h-3.5" />
-                    <span>ดูบนหน้าเว็บจริง</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleClose}
-                    aria-label="ปิดหน้าต่าง"
-                    className="w-9 h-9 rounded-full border border-neutral-200 text-neutral-600 hover:text-[#111111] hover:border-neutral-400 hover:bg-neutral-50 active:scale-[0.95] inline-flex items-center justify-center transition-all cursor-pointer"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-
-              <div className="p-4 sm:p-6 flex-1">
-                <ClassicArticleEditor
-                  article={article}
-                  isNew={isNew}
-                  saving={saving}
-                  deleting={deleting}
-                  errorMsg={errorMsg}
-                  onSave={handleSave}
-                  onCancel={handleClose}
-                  onDelete={article.isFromFirestore ? handleDelete : undefined}
-                  onDraftChange={(liveDraft) => onDraftChange?.(liveDraft)}
-                  onPreview={(entry) => {
-                    onDraftChange?.(entry as CmsArticle);
-                    setPeeking(false);
-                    onClose();
-                    onPreview(entry);
-                  }}
-                />
-              </div>
-            </motion.aside>
-          </motion.div>
+            <FullScreenArticleStudio
+              article={article}
+              isNew={isNew}
+              saving={saving}
+              deleting={deleting}
+              errorMsg={errorMsg}
+              siteSettings={siteSettings}
+              relatedEntries={relatedEntries}
+              lockBodyScroll={!peeking}
+              onSave={handleSave}
+              onCancel={handleClose}
+              onDelete={article.isFromFirestore ? handleDelete : undefined}
+              onDraftChange={(liveDraft) => onDraftChange?.(liveDraft)}
+              onPeekMainSite={() => setPeeking(true)}
+              onOpenFullArticleView={(entry) => {
+                onDraftChange?.(entry as CmsArticle);
+                setPeeking(false);
+                onClose();
+                onPreview(entry);
+              }}
+            />
+          </div>
         </>
       )}
     </AnimatePresence>

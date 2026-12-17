@@ -4,37 +4,28 @@ interface DiceBlockCursorProps {
   routeKey: string;
 }
 
-const CARD_SELECTOR = '[data-blog-card-id]';
+const INTERACTIVE_SELECTOR = '[data-blog-card-id], button, a, [role="button"], input, textarea, select';
 
-function findHoverableCard(target: EventTarget | null): HTMLElement | null {
-  if (!(target instanceof Element)) return null;
-  const card = target.closest<HTMLElement>(CARD_SELECTOR);
-  if (!card) return null;
-
-  // Keep native pointer when hovering inner interactive controls (e.g., admin edit button)
-  const innerControl = target.closest<HTMLElement>('button, a, input, textarea, select');
-  if (innerControl && innerControl !== card && card.contains(innerControl)) {
-    return null;
-  }
-
-  return card;
+function isHoveringInteractive(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  return Boolean(target.closest(INTERACTIVE_SELECTOR));
 }
 
 export const DiceBlockCursor: React.FC<DiceBlockCursorProps> = ({ routeKey }) => {
   const [enabled, setEnabled] = useState(false);
   const [visible, setVisible] = useState(false);
   const [pressed, setPressed] = useState(false);
+  const [interactive, setInteractive] = useState(false);
 
   const cursorRef = useRef<HTMLDivElement | null>(null);
   const visibleRef = useRef(false);
-  const activeCardRef = useRef<HTMLElement | null>(null);
+  const interactiveRef = useRef(false);
   const pointerRef = useRef({ x: -100, y: -100 });
   const currentRef = useRef({ x: -100, y: -100, tilt: -8 });
   const rafRef = useRef<number | null>(null);
   const lastTimeRef = useRef(0);
 
-  const setCursorActive = (next: boolean, card: HTMLElement | null = null) => {
-    activeCardRef.current = next ? card : null;
+  const setCursorActive = (next: boolean) => {
     if (visibleRef.current === next) return;
     visibleRef.current = next;
     setVisible(next);
@@ -57,9 +48,9 @@ export const DiceBlockCursor: React.FC<DiceBlockCursorProps> = ({ routeKey }) =>
     };
   }, []);
 
-  // Reset immediately on route/view transitions so the cursor is never stuck hidden
+  // Re-evaluate interactive state smoothly on route changes without dropping cursor visibility
   useEffect(() => {
-    setCursorActive(false);
+    setPressed(false);
   }, [routeKey]);
 
   useEffect(() => {
@@ -79,10 +70,6 @@ export const DiceBlockCursor: React.FC<DiceBlockCursorProps> = ({ routeKey }) =>
     const tick = (now: number) => {
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTimeRef.current) / 1000));
       lastTimeRef.current = now;
-
-      if (activeCardRef.current && !activeCardRef.current.isConnected) {
-        setCursorActive(false);
-      }
 
       if (!visibleRef.current) {
         rafRef.current = null;
@@ -127,31 +114,21 @@ export const DiceBlockCursor: React.FC<DiceBlockCursorProps> = ({ routeKey }) =>
       pointerRef.current.x = e.clientX;
       pointerRef.current.y = e.clientY;
 
-      const card = findHoverableCard(e.target);
-      if (card) {
-        if (!visibleRef.current) {
-          currentRef.current.x = e.clientX;
-          currentRef.current.y = e.clientY;
-          currentRef.current.tilt = -8;
-          applyTransform(e.clientX, e.clientY, -8);
-        }
-        setCursorActive(true, card);
-        startLoop();
-      } else {
-        setCursorActive(false);
+      if (!visibleRef.current) {
+        currentRef.current.x = e.clientX;
+        currentRef.current.y = e.clientY;
+        currentRef.current.tilt = -8;
+        applyTransform(e.clientX, e.clientY, -8);
       }
-    };
 
-    const recheckAtPointer = () => {
-      if (!visibleRef.current) return;
-      const { x, y } = pointerRef.current;
-      const el = document.elementFromPoint(x, y);
-      const card = findHoverableCard(el);
-      if (!card) {
-        setCursorActive(false);
-      } else {
-        activeCardRef.current = card;
+      const overInteractive = isHoveringInteractive(e.target);
+      if (interactiveRef.current !== overInteractive) {
+        interactiveRef.current = overInteractive;
+        setInteractive(overInteractive);
       }
+
+      setCursorActive(true);
+      startLoop();
     };
 
     const handlePointerDown = (e: PointerEvent) => {
@@ -161,7 +138,6 @@ export const DiceBlockCursor: React.FC<DiceBlockCursorProps> = ({ routeKey }) =>
 
     const handlePointerUp = () => {
       setPressed(false);
-      window.requestAnimationFrame(recheckAtPointer);
     };
 
     const handleLeave = () => setCursorActive(false);
@@ -169,7 +145,6 @@ export const DiceBlockCursor: React.FC<DiceBlockCursorProps> = ({ routeKey }) =>
     window.addEventListener('pointermove', handlePointerMove, { passive: true });
     window.addEventListener('pointerdown', handlePointerDown, { passive: true });
     window.addEventListener('pointerup', handlePointerUp, { passive: true });
-    window.addEventListener('scroll', recheckAtPointer, { passive: true });
     window.addEventListener('blur', handleLeave);
     document.addEventListener('mouseleave', handleLeave);
 
@@ -178,7 +153,6 @@ export const DiceBlockCursor: React.FC<DiceBlockCursorProps> = ({ routeKey }) =>
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerdown', handlePointerDown);
       window.removeEventListener('pointerup', handlePointerUp);
-      window.removeEventListener('scroll', recheckAtPointer);
       window.removeEventListener('blur', handleLeave);
       document.removeEventListener('mouseleave', handleLeave);
       document.documentElement.removeAttribute('data-dice-cursor');
@@ -195,7 +169,13 @@ export const DiceBlockCursor: React.FC<DiceBlockCursorProps> = ({ routeKey }) =>
     >
       <div
         className={`w-full h-full rounded-[10px] bg-white/[0.16] backdrop-blur-[3px] ring-1 ring-black/40 shadow-[0_3px_12px_rgba(0,0,0,0.22),inset_0_0_0_1.25px_rgba(255,255,255,0.78)] flex items-center justify-center transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.12,1,0.24,1)] ${
-          visible ? (pressed ? 'opacity-100 scale-[0.82]' : 'opacity-100 scale-100') : 'opacity-0 scale-[0.55]'
+          visible
+            ? pressed
+              ? 'opacity-100 scale-[0.82]'
+              : interactive
+                ? 'opacity-100 scale-[1.06]'
+                : 'opacity-100 scale-100'
+            : 'opacity-0 scale-[0.55]'
         }`}
       >
         <svg viewBox="0 0 36 36" className="w-[34px] h-[34px]" fill="none">

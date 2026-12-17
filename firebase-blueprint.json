@@ -148,6 +148,12 @@
           "minLength": 1,
           "maxLength": 140
         },
+        "categories": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
         "updatedBy": {
           "type": "string",
           "minLength": 1,
@@ -210,18 +216,8 @@
         },
         "category": {
           "type": "string",
-          "enum": [
-            "THE LATEST",
-            "LYRICS",
-            "THE STORY",
-            "THE CRITIC",
-            "THE INTERVIEW",
-            "HOW TO",
-            "BTS ANNIVERSARY",
-            "IN K-POP SCENE",
-            "THE LETTER",
-            "สุนทรพจน์ BTS"
-          ]
+          "minLength": 1,
+          "maxLength": 80
         },
         "status": {
           "type": "string",
@@ -337,6 +333,84 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Immutable editorial audit log with before/after JSON snapshots for restore and rollback.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "targetType": {
+          "type": "string",
+          "enum": ["article", "siteSettings", "category", "adminRole"]
+        },
+        "targetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "targetTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "action": {
+          "type": "string",
+          "enum": ["create", "update", "delete", "restore"]
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "beforeSnapshot": {
+          "type": "string",
+          "maxLength": 60000
+        },
+        "afterSnapshot": {
+          "type": "string",
+          "maxLength": 60000
+        },
+        "actorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "actorName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAtMs": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "targetType",
+        "targetId",
+        "targetTitle",
+        "action",
+        "summary",
+        "actorUid",
+        "actorEmail",
+        "createdAtMs",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -357,6 +431,12 @@
         "$ref": "#/entities/ArticleRecord"
       },
       "description": "Editorial articles, lyric translations, stories, critics, and guides."
+    },
+    "/activityLogs/{logId}": {
+      "schema": {
+        "$ref": "#/entities/ActivityLog"
+      },
+      "description": "Audit logs and edit history snapshots for restoring creates, updates, and deletes."
     }
   }
 }

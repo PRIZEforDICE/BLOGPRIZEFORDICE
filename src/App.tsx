@@ -40,6 +40,8 @@ import {
   createBlankCmsArticle,
   DEFAULT_SITE_SETTINGS,
   EditorialCategory,
+  getCategoryDisplayLabel,
+  getEffectiveCategories,
   SiteSettings,
 } from './types/cms';
 import {
@@ -79,7 +81,6 @@ const ALL_THINGS_TABS = [
   'THE LETTER',
 ] as const;
 
-type AllThingsTab = (typeof ALL_THINGS_TABS)[number];
 type CriticTab = 'THE CRITIC' | 'THE INTERVIEW';
 
 function checkIsAdminUrl(): boolean {
@@ -137,7 +138,7 @@ function mergeSectionEntries(
 
 export default function App() {
   const [criticTab, setCriticTab] = useState<CriticTab>('THE CRITIC');
-  const [allThingsTab, setAllThingsTab] = useState<AllThingsTab>('HOW TO');
+  const [allThingsTab, setAllThingsTab] = useState<string>('HOW TO');
   const arirangCarouselRef = useRef<HTMLDivElement | null>(null);
 
   const [user, setUser] = useState<User | null>(null);
@@ -326,45 +327,83 @@ export default function App() {
     return [previewAsPublished, ...publishedArticles];
   }, [publishedArticles, livePreviewArticle]);
 
-  const latestPosts = useMemo(
-    () => mergeSectionEntries(LATEST_POSTS, effectivePublishedArticles, ['THE LATEST']),
-    [effectivePublishedArticles]
+  const effectiveCategories = useMemo(
+    () => getEffectiveCategories(effectiveSiteSettings.categories),
+    [effectiveSiteSettings.categories]
   );
 
-  const arirangLyrics = useMemo(
-    () => mergeSectionEntries(ARIRANG_LYRICS, effectivePublishedArticles, ['LYRICS']),
-    [effectivePublishedArticles]
-  );
+  const allThingsCategoryItems = useMemo(() => {
+    const items = effectiveCategories.filter((c) => c.placement === 'all_things');
+    return items.length > 0
+      ? items
+      : effectiveCategories.filter((c) => (ALL_THINGS_TABS as readonly string[]).includes(c.id));
+  }, [effectiveCategories]);
 
-  const storyCards = useMemo(
-    () => mergeSectionEntries(STORY_CARDS, effectivePublishedArticles, ['THE STORY']),
-    [effectivePublishedArticles]
-  );
+  useEffect(() => {
+    if (
+      allThingsCategoryItems.length > 0 &&
+      !allThingsCategoryItems.some((c) => c.id === allThingsTab)
+    ) {
+      setAllThingsTab(allThingsCategoryItems[0].id);
+    }
+  }, [allThingsCategoryItems, allThingsTab]);
+
+  const latestPosts = useMemo(() => {
+    const cats = new Set([
+      'THE LATEST',
+      ...effectiveCategories.filter((c) => c.placement === 'latest').map((c) => c.id),
+    ]);
+    return mergeSectionEntries(LATEST_POSTS, effectivePublishedArticles, Array.from(cats));
+  }, [effectiveCategories, effectivePublishedArticles]);
+
+  const arirangLyrics = useMemo(() => {
+    const cats = new Set([
+      'LYRICS',
+      ...effectiveCategories.filter((c) => c.placement === 'lyrics').map((c) => c.id),
+    ]);
+    return mergeSectionEntries(ARIRANG_LYRICS, effectivePublishedArticles, Array.from(cats));
+  }, [effectiveCategories, effectivePublishedArticles]);
+
+  const storyCards = useMemo(() => {
+    const cats = new Set([
+      'THE STORY',
+      ...effectiveCategories.filter((c) => c.placement === 'story').map((c) => c.id),
+    ]);
+    return mergeSectionEntries(STORY_CARDS, effectivePublishedArticles, Array.from(cats));
+  }, [effectiveCategories, effectivePublishedArticles]);
 
   const storyArchiveList = useMemo(() => {
     const firestoreById = new Map(effectivePublishedArticles.map((a) => [a.id, a]));
     return STORY_ARCHIVE_LIST.map((def) => firestoreById.get(def.id) ?? def);
   }, [effectivePublishedArticles]);
 
-  const criticInterviewItems = useMemo(
-    () =>
-      mergeSectionEntries(CRITIC_INTERVIEW_ITEMS, effectivePublishedArticles, [
-        'THE CRITIC',
-        'THE INTERVIEW',
-      ]),
-    [effectivePublishedArticles]
-  );
+  const criticInterviewItems = useMemo(() => {
+    const cats = new Set([
+      'THE CRITIC',
+      'THE INTERVIEW',
+      ...effectiveCategories.filter((c) => c.placement === 'critic').map((c) => c.id),
+    ]);
+    return mergeSectionEntries(
+      CRITIC_INTERVIEW_ITEMS,
+      effectivePublishedArticles,
+      Array.from(cats)
+    );
+  }, [effectiveCategories, effectivePublishedArticles]);
 
-  const allThingsBtsItems = useMemo(
-    () =>
-      mergeSectionEntries(ALL_THINGS_BTS_ITEMS, effectivePublishedArticles, [
-        'HOW TO',
-        'DICE ANNIVERSARY',
-        'IN T-POP SCENE',
-        'THE LETTER',
-      ]),
-    [effectivePublishedArticles]
-  );
+  const allThingsBtsItems = useMemo(() => {
+    const cats = new Set([
+      'HOW TO',
+      'DICE ANNIVERSARY',
+      'IN T-POP SCENE',
+      'THE LETTER',
+      ...allThingsCategoryItems.map((c) => c.id),
+    ]);
+    return mergeSectionEntries(
+      ALL_THINGS_BTS_ITEMS,
+      effectivePublishedArticles,
+      Array.from(cats)
+    );
+  }, [allThingsCategoryItems, effectivePublishedArticles]);
 
   const btsSpeeches = useMemo(
     () => mergeSectionEntries(BTS_SPEECHES, effectivePublishedArticles, ['สุนทรพจน์ DICE']),
@@ -429,9 +468,25 @@ export default function App() {
 
   const getArticleFromUrl = useCallback(() => {
     const params = new URLSearchParams(window.location.search);
-    const id = params.get('article');
-    if (!id) return null;
-    return allArchiveItems.find((item) => item.id === id) || null;
+    const queryId = params.get('article');
+    if (queryId) {
+      return allArchiveItems.find((item) => item.id === queryId) || null;
+    }
+    const cleanPath = window.location.pathname.replace(/^\/+|\/+$/g, '');
+    if (
+      cleanPath &&
+      cleanPath !== 'admin' &&
+      cleanPath !== 'discography' &&
+      cleanPath !== 'the-latest' &&
+      cleanPath !== 'latest' &&
+      cleanPath !== 'the-critic-and-interview' &&
+      cleanPath !== 'critic-and-interview' &&
+      cleanPath !== 'critic'
+    ) {
+      const decoded = decodeURIComponent(cleanPath);
+      return allArchiveItems.find((item) => item.id === decoded) || null;
+    }
+    return null;
   }, [allArchiveItems]);
 
   const [selectedEntry, setSelectedEntry] = useState<EditorialEntry | null>(() =>
@@ -444,14 +499,11 @@ export default function App() {
 
   useEffect(() => {
     if (isAdminRoute) return;
-    const params = new URLSearchParams(window.location.search);
-    const id = params.get('article');
-    if (!id) return;
-    const found = allArchiveItems.find((item) => item.id === id);
+    const found = getArticleFromUrl();
     if (found) {
       setSelectedEntry((prev) => (prev?.id === found.id ? found : prev ?? found));
     }
-  }, [allArchiveItems, isAdminRoute]);
+  }, [getArticleFromUrl, isAdminRoute]);
 
   useEffect(() => {
     const handlePopState = () => {
@@ -491,9 +543,8 @@ export default function App() {
       setIsCriticRoute(false);
       setReturnRoute(from);
       setSelectedEntry(entry);
-      const url = new URL(window.location.origin + '/');
-      url.searchParams.set('article', entry.id);
-      window.history.pushState({ articleId: entry.id, returnRoute: from }, '', url.toString());
+      const nextUrl = `/${encodeURIComponent(entry.id)}`;
+      window.history.pushState({ articleId: entry.id, returnRoute: from }, '', nextUrl);
     },
     []
   );
@@ -679,6 +730,21 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
+      <DiceBlockCursor
+        routeKey={
+          isAdminRoute
+            ? 'admin'
+            : effectiveSelectedEntry
+              ? `article-${effectiveSelectedEntry.id}`
+              : isLatestRoute
+                ? 'latest'
+                : isCriticRoute
+                  ? `critic-${criticPageTab}`
+                  : isDiscographyRoute
+                    ? 'discography'
+                    : 'home'
+        }
+      />
       <AnimatePresence mode="wait">
         {isAdminRoute ? (
           <motion.div
@@ -712,19 +778,6 @@ export default function App() {
             transition={{ duration: 0.95, ease: [0.12, 1, 0.24, 1] }}
             className="min-h-screen bg-white text-[#111111] flex flex-col"
           >
-            <DiceBlockCursor
-              routeKey={
-                effectiveSelectedEntry
-                  ? `article-${effectiveSelectedEntry.id}`
-                  : isLatestRoute
-                    ? 'latest'
-                    : isCriticRoute
-                      ? `critic-${criticPageTab}`
-                      : isDiscographyRoute
-                        ? 'discography'
-                        : 'home'
-              }
-            />
             <Header
               onNavigateHome={() => {
                 setArmedId(null);
@@ -783,6 +836,7 @@ export default function App() {
                   <ArticlePage
                     entry={effectiveSelectedEntry}
                     relatedEntries={relatedForSelected}
+                    categories={effectiveCategories}
                     defaultPhotoCredit={effectiveSiteSettings.defaultPhotoCredit}
                     isAdmin={isAdmin}
                     onEditArticle={openArticleQuickEditor}
@@ -1129,7 +1183,7 @@ export default function App() {
                           </div>
                         )}
                         <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-white/75">
-                          {track.category}
+                          {getCategoryDisplayLabel(track.category, effectiveCategories)}
                         </span>
                         <h3 className="text-lg sm:text-[22px] lg:text-[24px] font-bold text-white leading-[1.38]">
                           <SequentialUnderlineText text={track.title} />
@@ -1506,7 +1560,7 @@ export default function App() {
                       </div>
                     )}
                     <div className="text-[11px] font-medium uppercase tracking-[0.14em] text-white/75">
-                      {criticDisplay.center.category}
+                      {getCategoryDisplayLabel(criticDisplay.center.category, effectiveCategories)}
                     </div>
                     <h3 className="text-2xl sm:text-[32px] lg:text-[36px] font-bold text-white leading-[1.35] max-w-xl text-balance">
                       <SequentialUnderlineText text={criticDisplay.center.title} thickness="thick" />
@@ -1675,22 +1729,22 @@ export default function App() {
                 aria-label="ALL THINGS DICE Categories"
                 className="flex flex-wrap items-center justify-center gap-2 mb-10"
               >
-                {ALL_THINGS_TABS.map((tab) => {
-                  const active = allThingsTab === tab;
+                {allThingsCategoryItems.map((tab) => {
+                  const active = allThingsTab === tab.id;
                   return (
                     <button
-                      key={tab}
+                      key={tab.id}
                       type="button"
                       role="tab"
                       aria-selected={active}
-                      onClick={() => setAllThingsTab(tab)}
+                      onClick={() => setAllThingsTab(tab.id)}
                       className={`px-5 py-2.5 rounded-[10px] text-xs tracking-wide uppercase whitespace-nowrap shrink-0 active:scale-[0.97] transition-all duration-500 cursor-pointer ${
                         active
                           ? 'bg-[#111111] text-white font-semibold shadow-sm'
                           : 'bg-neutral-100/85 text-neutral-600 font-medium hover:bg-neutral-200/80 hover:text-[#111111]'
                       }`}
                     >
-                      {tab}
+                      {tab.label}
                     </button>
                   );
                 })}
@@ -1794,7 +1848,7 @@ export default function App() {
                         </div>
                       )}
                       <div className="text-[11px] font-medium uppercase tracking-[0.14em] text-white/75">
-                        {allThingsDisplay[1].category}
+                        {getCategoryDisplayLabel(allThingsDisplay[1].category, effectiveCategories)}
                       </div>
                       <h3 className="text-2xl sm:text-[32px] lg:text-[36px] font-bold text-white leading-[1.35] max-w-xl text-balance">
                         <SequentialUnderlineText text={allThingsDisplay[1].title} thickness="thick" />
@@ -1983,6 +2037,8 @@ export default function App() {
       <QuickArticleDrawer
         article={quickEditArticle}
         user={user}
+        siteSettings={effectiveSiteSettings}
+        relatedEntries={allArchiveItems}
         onClose={() => setQuickEditArticle(null)}
         onSaved={async (saved) => {
           await refreshCmsData();

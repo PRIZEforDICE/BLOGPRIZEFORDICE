@@ -35,7 +35,10 @@ import { EditorialEntry } from '../data/candycloverData';
 import {
   CmsArticle,
   CURATED_EDITORIAL_IMAGES,
-  EDITORIAL_CATEGORIES,
+  getEffectiveCategories,
+  getArticleShareUrl,
+  SHARE_BASE_URL,
+  SiteCategoryItem,
 } from '../types/cms';
 import { editorDomToBodyArray, renderRichBodyBlocks } from '../utils/richText';
 
@@ -45,6 +48,10 @@ interface ClassicArticleEditorProps {
   saving?: boolean;
   deleting?: boolean;
   errorMsg?: string | null;
+  categories?: SiteCategoryItem[];
+  formId?: string;
+  hideInlinePreview?: boolean;
+  compactColumns?: boolean;
   onSave: (updated: CmsArticle) => Promise<void> | void;
   onCancel: () => void;
   onDelete?: () => Promise<void> | void;
@@ -248,12 +255,20 @@ export const ClassicArticleEditor: React.FC<ClassicArticleEditorProps> = ({
   saving = false,
   deleting = false,
   errorMsg = null,
+  categories,
+  formId = 'classic-article-editor-form',
+  hideInlinePreview = false,
+  compactColumns = false,
   onSave,
   onCancel,
   onDelete,
   onPreview,
   onDraftChange,
 }) => {
+  const effectiveCategories = useMemo(
+    () => getEffectiveCategories(categories),
+    [categories]
+  );
   const [draft, setDraft] = useState<CmsArticle>(article);
   const [mode, setMode] = useState<EditorTabMode>('visual');
   const [showLivePreview, setShowLivePreview] = useState(false);
@@ -560,7 +575,7 @@ export const ClassicArticleEditor: React.FC<ClassicArticleEditorProps> = ({
   };
 
   const handleCopyPermalink = async () => {
-    const url = `https://www.prizefordice.com/?article=${draft.id}`;
+    const url = getArticleShareUrl(draft.id);
     try {
       await navigator.clipboard.writeText(url);
       setCopiedLink(true);
@@ -627,15 +642,21 @@ export const ClassicArticleEditor: React.FC<ClassicArticleEditorProps> = ({
   }, [preparedLiveDraft.body]);
 
   return (
-    <form onSubmit={handleFormSubmit} className="space-y-5">
+    <form id={formId} onSubmit={handleFormSubmit} className="space-y-5">
       {errorMsg && (
         <div className="px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
           {errorMsg}
         </div>
       )}
 
-      {/* WordPress Classic Two-Column Workspace */}
-      <div className="flex flex-col lg:flex-row gap-6 items-start">
+      {/* WordPress Classic Workspace */}
+      <div
+        className={
+          compactColumns
+            ? 'space-y-6'
+            : 'flex flex-col lg:flex-row gap-6 items-start'
+        }
+      >
         {/* ============================================================
          * LEFT MAIN COLUMN: Title + Permalink + Add Media + Toolbar + Content
          * ============================================================ */}
@@ -658,7 +679,7 @@ export const ClassicArticleEditor: React.FC<ClassicArticleEditorProps> = ({
               {editingSlug && isNew ? (
                 <div className="inline-flex flex-wrap items-center gap-1.5">
                   <span className="text-neutral-500 font-mono text-[11px]">
-                    https://www.prizefordice.com/?article=
+                    {SHARE_BASE_URL}/
                   </span>
                   <input
                     type="text"
@@ -688,7 +709,7 @@ export const ClassicArticleEditor: React.FC<ClassicArticleEditorProps> = ({
               ) : (
                 <>
                   <span className="font-mono text-[11px] sm:text-xs text-[#5B21B6] underline underline-offset-2 break-all">
-                    https://www.prizefordice.com/?article={draft.id}
+                    {getArticleShareUrl(draft.id)}
                   </span>
                   {isNew && (
                     <button
@@ -743,18 +764,20 @@ export const ClassicArticleEditor: React.FC<ClassicArticleEditorProps> = ({
               </div>
 
               <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setShowLivePreview((prev) => !prev)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
-                    showLivePreview
-                      ? 'bg-[#7C3AED] text-white border-[#7C3AED]'
-                      : 'bg-white text-[#7C3AED] border-purple-200 hover:bg-[#FAF8FF]'
-                  }`}
-                >
-                  <Columns2 className="w-3.5 h-3.5" />
-                  <span>พรีวิวเรียลทาม</span>
-                </button>
+                {!hideInlinePreview && (
+                  <button
+                    type="button"
+                    onClick={() => setShowLivePreview((prev) => !prev)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
+                      showLivePreview
+                        ? 'bg-[#7C3AED] text-white border-[#7C3AED]'
+                        : 'bg-white text-[#7C3AED] border-purple-200 hover:bg-[#FAF8FF]'
+                    }`}
+                  >
+                    <Columns2 className="w-3.5 h-3.5" />
+                    <span>พรีวิวเรียลทาม</span>
+                  </button>
+                )}
                 <div className="inline-flex items-center p-0.5 rounded-lg bg-neutral-200/70">
                   <button
                     type="button"
@@ -1160,7 +1183,7 @@ export const ClassicArticleEditor: React.FC<ClassicArticleEditorProps> = ({
 
             {/* Real-Time Live Split Preview Panel */}
             <AnimatePresence initial={false}>
-              {showLivePreview && (
+              {!hideInlinePreview && showLivePreview && (
                 <motion.div
                   initial={{ opacity: 0, y: 10, scale: 0.99 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -1503,7 +1526,13 @@ export const ClassicArticleEditor: React.FC<ClassicArticleEditorProps> = ({
         {/* ============================================================
          * RIGHT META SIDEBAR: Publish Box + Categories + Featured Image
          * ============================================================ */}
-        <aside className="w-full lg:w-[290px] xl:w-[310px] shrink-0 space-y-4">
+        <aside
+          className={
+            compactColumns
+              ? 'w-full grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 items-start'
+              : 'w-full lg:w-[290px] xl:w-[310px] shrink-0 space-y-4'
+          }
+        >
           {/* BOX 1: PUBLISH */}
           <div className="rounded-xl border border-neutral-200 bg-white overflow-hidden shadow-2xs">
             <div className="px-4 py-2.5 bg-[#FAF8FF] border-b border-neutral-200 flex items-center justify-between">
@@ -1622,23 +1651,23 @@ export const ClassicArticleEditor: React.FC<ClassicArticleEditorProps> = ({
             <div className="px-4 py-2.5 bg-[#FAF8FF] border-b border-neutral-200 text-xs font-bold text-[#111111]">
               หมวดหมู่ (Categories)
             </div>
-            <div className="p-3.5 max-h-52 overflow-y-auto space-y-1.5">
-              {EDITORIAL_CATEGORIES.map((cat) => {
-                const checked = draft.category === cat;
+            <div className="p-3.5 max-h-56 overflow-y-auto space-y-1.5">
+              {effectiveCategories.map((cat) => {
+                const checked = draft.category === cat.id || draft.category === cat.label;
                 return (
                   <label
-                    key={cat}
+                    key={cat.id}
                     className="flex items-center gap-2 text-xs text-[#111111] cursor-pointer hover:text-[#7C3AED]"
                   >
                     <input
                       type="radio"
                       name="classic-editor-category"
                       checked={checked}
-                      onChange={() => setDraft({ ...draft, category: cat })}
+                      onChange={() => setDraft({ ...draft, category: cat.id })}
                       className="accent-[#7C3AED]"
                     />
                     <span className={checked ? 'font-semibold text-[#7C3AED]' : ''}>
-                      {cat}
+                      {cat.label}
                     </span>
                   </label>
                 );

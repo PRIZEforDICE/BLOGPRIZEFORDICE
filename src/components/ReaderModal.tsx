@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { X, Check, Copy, ArrowUpRight, Search } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { EditorialEntry, BTS_SPEECHES } from '../data/candycloverData';
+import { getArticleShareUrl } from '../types/cms';
 import { EditorialArtwork } from './EditorialArtwork';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { renderRichBodyBlocks } from '../utils/richText';
@@ -27,7 +28,7 @@ export const ReaderModal: React.FC<ReaderModalProps> = ({ entry, onClose }) => {
 
   const handleCopy = () => {
     if (!entry) return;
-    navigator.clipboard?.writeText(`${entry.title} — PRIZE FOR DICE`);
+    navigator.clipboard?.writeText(getArticleShareUrl(entry.id));
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
   };
@@ -482,7 +483,7 @@ export const SupportModal: React.FC<SupportModalProps> = ({ isOpen, onClose }) =
   useBodyScrollLock(isOpen);
 
   const handleCopy = () => {
-    navigator.clipboard?.writeText('https://www.prizefordice.com');
+    navigator.clipboard?.writeText('https://www.blog.prizefordice.com');
     setCopiedBank(true);
     setTimeout(() => setCopiedBank(false), 1800);
   };
@@ -539,7 +540,7 @@ export const SupportModal: React.FC<SupportModalProps> = ({ isOpen, onClose }) =
           </div>
           <div className="flex items-center justify-between gap-3">
             <span className="font-mono text-sm font-semibold text-[#111111]">
-              www.prizefordice.com
+              www.blog.prizefordice.com
             </span>
             <button
               type="button"
@@ -557,7 +558,7 @@ export const SupportModal: React.FC<SupportModalProps> = ({ isOpen, onClose }) =
         </div>
 
         <a
-          href="https://www.prizefordice.com"
+          href="https://www.blog.prizefordice.com"
           target="_blank"
           rel="noreferrer"
           className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 text-xs font-semibold bg-[#111111] text-white rounded-full hover:bg-[#7C3AED] active:scale-[0.98] transition-all"

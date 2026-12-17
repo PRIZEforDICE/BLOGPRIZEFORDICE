@@ -1,6 +1,12 @@
 import { EditorialEntry } from '../data/candycloverData';
 
 export const ADMIN_BOOTSTRAP_EMAIL = 'privatekaweesak@gmail.com';
+export const SHARE_BASE_URL = 'https://www.blog.prizefordice.com';
+
+export function getArticleShareUrl(articleId: string): string {
+  const cleanId = encodeURIComponent((articleId || '').trim());
+  return cleanId ? `${SHARE_BASE_URL}/${cleanId}` : SHARE_BASE_URL;
+}
 
 export const EDITORIAL_CATEGORIES = [
   'THE LATEST',
@@ -15,15 +21,61 @@ export const EDITORIAL_CATEGORIES = [
   'สุนทรพจน์ DICE',
 ] as const;
 
-export type EditorialCategory = (typeof EDITORIAL_CATEGORIES)[number];
+export type EditorialCategory = string;
 
-export function normalizeEditorialCategory(category: string): EditorialCategory {
-  if (category === 'BTS ANNIVERSARY') return 'DICE ANNIVERSARY';
-  if (category === 'IN K-POP SCENE') return 'IN T-POP SCENE';
-  if (category === 'สุนทรพจน์ BTS') return 'สุนทรพจน์ DICE';
-  return EDITORIAL_CATEGORIES.includes(category as EditorialCategory)
-    ? (category as EditorialCategory)
-    : 'THE LATEST';
+export type CategoryPlacement =
+  | 'latest'
+  | 'lyrics'
+  | 'story'
+  | 'critic'
+  | 'all_things'
+  | 'general';
+
+export interface SiteCategoryItem {
+  id: string;
+  label: string;
+  placement: CategoryPlacement;
+}
+
+export const DEFAULT_CATEGORIES: SiteCategoryItem[] = [
+  { id: 'THE LATEST', label: 'THE LATEST', placement: 'latest' },
+  { id: 'LYRICS', label: 'LYRICS', placement: 'lyrics' },
+  { id: 'THE STORY', label: 'THE STORY', placement: 'story' },
+  { id: 'THE CRITIC', label: 'THE CRITIC', placement: 'critic' },
+  { id: 'THE INTERVIEW', label: 'THE INTERVIEW', placement: 'critic' },
+  { id: 'DICE ANNIVERSARY', label: 'DICE ANNIVERSARY', placement: 'all_things' },
+  { id: 'HOW TO', label: 'HOW TO', placement: 'all_things' },
+  { id: 'IN T-POP SCENE', label: 'IN T-POP SCENE', placement: 'all_things' },
+  { id: 'THE LETTER', label: 'THE LETTER', placement: 'all_things' },
+  { id: 'สุนทรพจน์ DICE', label: 'สุนทรพจน์ DICE', placement: 'general' },
+];
+
+export function normalizeEditorialCategory(category: string): string {
+  const trimmed = (category || '').trim();
+  if (!trimmed) return 'THE LATEST';
+  if (trimmed === 'BTS ANNIVERSARY') return 'DICE ANNIVERSARY';
+  if (trimmed === 'IN K-POP SCENE') return 'IN T-POP SCENE';
+  if (trimmed === 'สุนทรพจน์ BTS') return 'สุนทรพจน์ DICE';
+  return trimmed.slice(0, 80);
+}
+
+export function getEffectiveCategories(categories?: SiteCategoryItem[]): SiteCategoryItem[] {
+  if (!Array.isArray(categories) || categories.length === 0) {
+    return DEFAULT_CATEGORIES;
+  }
+  return categories;
+}
+
+export function getCategoryDisplayLabel(
+  categoryId: string,
+  categories?: SiteCategoryItem[]
+): string {
+  const normalized = normalizeEditorialCategory(categoryId);
+  const list = getEffectiveCategories(categories);
+  const match = list.find(
+    (c) => c.id === normalized || c.id === categoryId || c.label === normalized
+  );
+  return match?.label || normalized;
 }
 
 export const CURATED_EDITORIAL_IMAGES = [
@@ -78,6 +130,7 @@ export interface SiteSettings {
   bannerLineTwoAccent: string;
   defaultPhotoCredit: string;
   footerCopyright: string;
+  categories?: SiteCategoryItem[];
 }
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
@@ -99,12 +152,13 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   showManifestoQuote: true,
   manifestoQuote: '“เพราะเราไม่มีช้อยส์ไม่สำเร็จ\nเราต้องสำเร็จให้ได้สักทาง”',
   showExpandingBanner: true,
-  bannerKicker: 'www.prizefordice.com',
+  bannerKicker: 'www.blog.prizefordice.com',
   bannerLineOne: "7 8 9 LET'S ROLL",
   bannerLineTwoPrefix: 'สวัสดีครับพวกเรา',
   bannerLineTwoAccent: 'DICE',
   defaultPhotoCredit: 'Cr. DICE / PRIZE FOR DICE',
   footerCopyright: '© 2024-2026 PRIZE FOR DICE. All rights reserved.',
+  categories: DEFAULT_CATEGORIES,
 };
 
 export type ArticleStatus = 'published' | 'draft';
@@ -121,6 +175,24 @@ export interface AdminProfile {
   email: string;
   displayName?: string;
   role: 'admin';
+}
+
+export type ActivityLogTargetType = 'article' | 'siteSettings' | 'category' | 'adminRole';
+export type ActivityLogAction = 'create' | 'update' | 'delete' | 'restore';
+
+export interface ActivityLogEntry {
+  id: string;
+  targetType: ActivityLogTargetType;
+  targetId: string;
+  targetTitle: string;
+  action: ActivityLogAction;
+  summary: string;
+  beforeSnapshot?: string;
+  afterSnapshot?: string;
+  actorUid: string;
+  actorEmail: string;
+  actorName?: string;
+  createdAtMs: number;
 }
 
 export function createBlankCmsArticle(

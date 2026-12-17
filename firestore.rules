@@ -82,7 +82,7 @@ service cloud.firestore {
           'showManifestoQuote', 'manifestoQuote',
           'showExpandingBanner', 'bannerKicker', 'bannerLineOne',
           'bannerLineTwoPrefix', 'bannerLineTwoAccent',
-          'defaultPhotoCredit', 'footerCopyright',
+          'defaultPhotoCredit', 'footerCopyright', 'categories',
           'updatedBy', 'createdAt', 'updatedAt'
         ])
         && data.navStoryLabel is string && data.navStoryLabel.size() >= 1 && data.navStoryLabel.size() <= 40
@@ -109,6 +109,7 @@ service cloud.firestore {
         && data.bannerLineTwoAccent is string && data.bannerLineTwoAccent.size() >= 1 && data.bannerLineTwoAccent.size() <= 30
         && data.defaultPhotoCredit is string && data.defaultPhotoCredit.size() >= 1 && data.defaultPhotoCredit.size() <= 60
         && data.footerCopyright is string && data.footerCopyright.size() >= 1 && data.footerCopyright.size() <= 140
+        && (!('categories' in data) || (data.categories is list && data.categories.size() >= 1 && data.categories.size() <= 40 && data.categories[0] is map))
         && isValidId(data.updatedBy)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -128,10 +129,7 @@ service cloud.firestore {
         ])
         && isValidId(data.id) && data.id == docId
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 240
-        && data.category in [
-          'THE LATEST', 'LYRICS', 'THE STORY', 'THE CRITIC', 'THE INTERVIEW',
-          'HOW TO', 'BTS ANNIVERSARY', 'IN K-POP SCENE', 'THE LETTER', 'สุนทรพจน์ BTS'
-        ]
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
         && data.status in ['published', 'draft']
         && data.author is string && data.author.size() >= 1 && data.author.size() <= 80
         && data.date is string && data.date.size() >= 1 && data.date.size() <= 60
@@ -153,6 +151,31 @@ service cloud.firestore {
         && isValidId(data.ownerUid)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
+    }
+
+    function isValidActivityLog(data, docId) {
+      return data.keys().hasAll([
+          'id', 'targetType', 'targetId', 'targetTitle', 'action',
+          'summary', 'actorUid', 'actorEmail', 'createdAtMs', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'targetType', 'targetId', 'targetTitle', 'action',
+          'summary', 'beforeSnapshot', 'afterSnapshot',
+          'actorUid', 'actorEmail', 'actorName', 'createdAtMs', 'createdAt'
+        ])
+        && isValidId(data.id) && data.id == docId
+        && data.targetType in ['article', 'siteSettings', 'category', 'adminRole']
+        && data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128
+        && data.targetTitle is string && data.targetTitle.size() >= 1 && data.targetTitle.size() <= 240
+        && data.action in ['create', 'update', 'delete', 'restore']
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 500
+        && (!('beforeSnapshot' in data) || (data.beforeSnapshot is string && data.beforeSnapshot.size() <= 60000))
+        && (!('afterSnapshot' in data) || (data.afterSnapshot is string && data.afterSnapshot.size() <= 60000))
+        && isValidId(data.actorUid)
+        && data.actorEmail is string && data.actorEmail.size() >= 3 && data.actorEmail.size() <= 160
+        && (!('actorName' in data) || (data.actorName is string && data.actorName.size() <= 120))
+        && data.createdAtMs is number
+        && data.createdAt is timestamp;
     }
 
     // Admins collection
@@ -211,7 +234,7 @@ service cloud.firestore {
           'showManifestoQuote', 'manifestoQuote',
           'showExpandingBanner', 'bannerKicker', 'bannerLineOne',
           'bannerLineTwoPrefix', 'bannerLineTwoAccent',
-          'defaultPhotoCredit', 'footerCopyright',
+          'defaultPhotoCredit', 'footerCopyright', 'categories',
           'updatedBy', 'updatedAt'
         ])
         && isAdmin();
@@ -244,6 +267,19 @@ service cloud.firestore {
         ])
         && isAdmin();
       allow delete: if isValidId(articleId) && isAdmin();
+    }
+
+    // Immutable Admin Activity Logs & Edit History
+    match /activityLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId)
+        && isVerifiedUser()
+        && isValidActivityLog(incoming(), logId)
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && isAdmin();
+      allow update, delete: if false;
     }
   }
 }
