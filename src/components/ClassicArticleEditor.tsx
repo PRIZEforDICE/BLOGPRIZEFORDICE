@@ -41,6 +41,7 @@ import {
   SiteCategoryItem,
 } from '../types/cms';
 import { editorDomToBodyArray, renderRichBodyBlocks } from '../utils/richText';
+import { ImageDeviceUploader } from './ImageDeviceUploader';
 
 interface ClassicArticleEditorProps {
   article: CmsArticle;
@@ -837,6 +838,15 @@ export const ClassicArticleEditor: React.FC<ClassicArticleEditorProps> = ({
                   </div>
                 )}
 
+                <ImageDeviceUploader
+                  variant="panel"
+                  buttonLabel="อัปโหลดรูปภาพจากเครื่อง (Firebase / GitHub)"
+                  onUploaded={(uploadedUrl) => {
+                    setMediaUrlInput(uploadedUrl);
+                    setMediaError(null);
+                  }}
+                />
+
                 <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                   {CURATED_EDITORIAL_IMAGES.map((img) => {
                     const active = mediaUrlInput === img.path;
@@ -862,6 +872,20 @@ export const ClassicArticleEditor: React.FC<ClassicArticleEditorProps> = ({
                     );
                   })}
                 </div>
+
+                {isSafeMediaUrl(mediaUrlInput) && (
+                  <div className="flex items-center gap-3 p-2 rounded-lg bg-[#FAF8FF] border border-purple-100">
+                    <img
+                      src={mediaUrlInput.trim()}
+                      alt="ตัวอย่างรูปที่เลือก"
+                      referrerPolicy="no-referrer"
+                      className="w-16 h-11 rounded object-cover border border-neutral-200 shrink-0"
+                    />
+                    <div className="min-w-0 flex-1 text-[11px] text-neutral-600 truncate">
+                      {mediaUrlInput.trim()}
+                    </div>
+                  </div>
+                )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <input
@@ -1691,6 +1715,18 @@ export const ClassicArticleEditor: React.FC<ClassicArticleEditorProps> = ({
                   className="w-full h-full object-cover"
                 />
               </div>
+
+              <ImageDeviceUploader
+                variant="compact"
+                buttonLabel="อัปโหลดรูปปกจากเครื่อง"
+                onUploaded={(uploadedUrl) => {
+                  setDraft((prev) => ({
+                    ...prev,
+                    image: uploadedUrl,
+                    inlineImage: uploadedUrl,
+                  }));
+                }}
+              />
 
               <button
                 type="button"
