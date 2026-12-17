@@ -9,13 +9,22 @@ export const EDITORIAL_CATEGORIES = [
   'THE CRITIC',
   'THE INTERVIEW',
   'HOW TO',
-  'BTS ANNIVERSARY',
-  'IN K-POP SCENE',
+  'DICE ANNIVERSARY',
+  'IN T-POP SCENE',
   'THE LETTER',
-  'สุนทรพจน์ BTS',
+  'สุนทรพจน์ DICE',
 ] as const;
 
 export type EditorialCategory = (typeof EDITORIAL_CATEGORIES)[number];
+
+export function normalizeEditorialCategory(category: string): EditorialCategory {
+  if (category === 'BTS ANNIVERSARY') return 'DICE ANNIVERSARY';
+  if (category === 'IN K-POP SCENE') return 'IN T-POP SCENE';
+  if (category === 'สุนทรพจน์ BTS') return 'สุนทรพจน์ DICE';
+  return EDITORIAL_CATEGORIES.includes(category as EditorialCategory)
+    ? (category as EditorialCategory)
+    : 'THE LATEST';
+}
 
 export const CURATED_EDITORIAL_IMAGES = [
   {
@@ -39,7 +48,7 @@ export const CURATED_EDITORIAL_IMAGES = [
     path: '/src/assets/images/interview_music_studio_1797353477597.jpg',
   },
   {
-    label: 'Literature / Monograph',
+    label: 'Archive / Feature',
     path: '/src/assets/images/literature_book_cover_1797353479129.jpg',
   },
 ] as const;
@@ -72,30 +81,30 @@ export interface SiteSettings {
 }
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
-  navStoryLabel: 'THE STORY',
-  socialXUrl: 'https://x.com/_candyclover',
-  socialFacebookUrl: 'https://www.facebook.com/bts.candyclover',
-  socialInstagramUrl: 'https://www.instagram.com/_candyclover/',
+  navStoryLabel: 'THE LATEST',
+  socialXUrl: 'https://x.com/DICE_SONRAY',
+  socialFacebookUrl: 'https://www.facebook.com/DICE.SONRAY',
+  socialInstagramUrl: 'https://www.instagram.com/dice.sonray/',
   showLatestSection: true,
   latestHeading: 'THE LATEST',
   showLyricsSection: true,
-  lyricsHeading: 'BTS’ ‘ARIRANG’ Lyrics',
+  lyricsHeading: 'DICE’s Discography & Lyrics',
   showStorySection: true,
   marqueeTopText: 'PRIZE FOR DICE',
   marqueeBottomRightPrefix: 'FOR',
   showCriticSection: true,
   criticHeading: 'THE CRITIC & INTERVIEW',
   showAllThingsSection: true,
-  allThingsHeading: 'ALL THINGS BTS',
+  allThingsHeading: 'ALL THINGS DICE',
   showManifestoQuote: true,
-  manifestoQuote: '“เพราะเราไม่มีช้อยส์ไม่สำเร็จ เราต้องสำเร็จให้ได้สักทาง”',
+  manifestoQuote: '“เพราะเราไม่มีช้อยส์ไม่สำเร็จ\nเราต้องสำเร็จให้ได้สักทาง”',
   showExpandingBanner: true,
   bannerKicker: 'www.prizefordice.com',
   bannerLineOne: "7 8 9 LET'S ROLL",
   bannerLineTwoPrefix: 'สวัสดีครับพวกเรา',
   bannerLineTwoAccent: 'DICE',
-  defaultPhotoCredit: 'Cr. Unkown',
-  footerCopyright: '© 2013-2026 PRIZE FOR DICE. All rights reserved.',
+  defaultPhotoCredit: 'Cr. DICE / PRIZE FOR DICE',
+  footerCopyright: '© 2024-2026 PRIZE FOR DICE. All rights reserved.',
 };
 
 export type ArticleStatus = 'published' | 'draft';
@@ -115,7 +124,7 @@ export interface AdminProfile {
 }
 
 export function createBlankCmsArticle(
-  defaultCredit = 'Cr. Unkown',
+  defaultCredit = 'Cr. DICE / PRIZE FOR DICE',
   defaultCategory: EditorialCategory = 'THE LATEST'
 ): CmsArticle {
   return {
@@ -123,7 +132,7 @@ export function createBlankCmsArticle(
     title: '',
     category: defaultCategory,
     status: 'published',
-    author: 'CANDY',
+    author: 'PRIZE FOR DICE',
     date: new Date().toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'long',
@@ -132,7 +141,7 @@ export function createBlankCmsArticle(
     readTime: '4 min read',
     image: CURATED_EDITORIAL_IMAGES[0].path,
     inlineImage: CURATED_EDITORIAL_IMAGES[0].path,
-    inlineCaption: defaultCredit || 'Cr. Unkown',
+    inlineCaption: defaultCredit || 'Cr. DICE / PRIZE FOR DICE',
     heroBgText: 'PRIZE FOR DICE',
     leadHeading: '',
     excerpt: '',

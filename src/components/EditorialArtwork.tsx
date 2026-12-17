@@ -44,8 +44,8 @@ export const EditorialArtwork: React.FC<EditorialArtworkProps> = ({
           referrerPolicy="no-referrer"
           onLoad={() => setLoaded(true)}
           onError={() => setFailed(true)}
-          className={`w-full h-full object-cover transition-all duration-900 ease-[cubic-bezier(0.19,1,0.22,1)] ${
-            loaded ? 'opacity-100 scale-100' : 'opacity-0 scale-[1.025]'
+          className={`w-full h-full object-cover transition-all duration-[1800ms] ease-[cubic-bezier(0.12,1,0.24,1)] ${
+            loaded ? 'opacity-100 scale-100' : 'opacity-0 scale-[1.018]'
           } ${className}`}
         />
       </div>

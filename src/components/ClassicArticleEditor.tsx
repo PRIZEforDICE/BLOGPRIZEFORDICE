@@ -1734,7 +1734,7 @@ export const ClassicArticleEditor: React.FC<ClassicArticleEditorProps> = ({
                   onChange={(e) =>
                     setDraft({ ...draft, inlineCaption: e.target.value })
                   }
-                  placeholder="Cr. Unkown"
+                  placeholder="Cr. DICE / PRIZE FOR DICE"
                   className="w-full px-2.5 py-1.5 rounded-lg bg-[#FAF8FF]/70 focus:bg-white border border-neutral-200 text-xs focus:outline-none focus:border-[#7C3AED]"
                 />
               </div>

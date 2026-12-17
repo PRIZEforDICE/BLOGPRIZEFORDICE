@@ -35,8 +35,9 @@ const SpinningPrismEmblem: React.FC<{
           height="36"
           rx="6"
           transform="rotate(45 32 32)"
-          stroke="#C4B5FD"
-          strokeWidth="2.2"
+          stroke="#F3E8FF"
+          strokeWidth="2.9"
+          vectorEffect="non-scaling-stroke"
         />
       </svg>
     );
@@ -86,8 +87,8 @@ const DiceWordmarkSvg: React.FC<{ outlined?: boolean }> = ({ outlined = false })
     >
       <g
         fill="none"
-        stroke="#C4B5FD"
-        strokeWidth="1.65"
+        stroke="#F3E8FF"
+        strokeWidth="2.55"
         vectorEffect="non-scaling-stroke"
         strokeLinejoin="round"
         strokeLinecap="round"
@@ -127,8 +128,8 @@ export const AlwaysWordmarkSvg: React.FC<{ outlined?: boolean }> = ({
           fillRule="evenodd"
           clipRule="evenodd"
           fill={outlined ? 'none' : '#111111'}
-          stroke={outlined ? '#FFFFFF' : 'none'}
-          strokeWidth={outlined ? 1.5 : undefined}
+          stroke={outlined ? 'rgba(255,255,255,0.98)' : 'none'}
+          strokeWidth={outlined ? 2.55 : undefined}
           vectorEffect={outlined ? 'non-scaling-stroke' : undefined}
           strokeLinejoin="round"
           strokeLinecap="round"
@@ -158,7 +159,8 @@ export const EditorialAccentPhrase: React.FC<{
         style={{
           fontFamily: "'Barlow Condensed', sans-serif",
           color: outlined ? 'transparent' : '#111111',
-          WebkitTextStroke: outlined ? '1.4px #FFFFFF' : undefined,
+          WebkitTextStroke: outlined ? '2.2px rgba(255,255,255,0.98)' : undefined,
+          paintOrder: outlined ? 'stroke fill' : undefined,
         }}
       >
         {prefixText}
@@ -191,8 +193,8 @@ export const MarqueeRow: React.FC<MarqueeRowProps> = ({
 
   return (
     <div
-      className={`cc-marquee-group relative w-full overflow-hidden select-none ${
-        highlight ? 'pt-2 pb-6 sm:pb-8' : 'py-2'
+      className={`cc-marquee-group relative w-full overflow-x-clip overflow-y-visible select-none ${
+        highlight ? 'pt-2 pb-12 sm:pb-16' : 'py-2'
       }`}
       onClick={onClick}
       role={onClick ? 'button' : undefined}
@@ -255,9 +257,8 @@ interface ScrollStoryMarqueeProps {
  * - Row 1 (PRIZE FOR DICE): compact understated editorial kicker
  * - Row 2 (ALWAYS FOR DICE): crisp high-contrast black + vibrant purple gradient typography
  * - Separated by rotating geometric prism emblems
- * - Idle: both rows drift smoothly to the RIGHT; top row slower than bottom row.
- * - Scroll UP: shifts gently to the LEFT.
- * - Scroll DOWN: shifts gently to the RIGHT.
+ * - Idle: Row 1 glides slowly LEFT while Row 2 glides slowly RIGHT (opposite directions).
+ * - Scroll: both rows respond smoothly in opposing directions with exponential inertia damping.
  */
 export const ScrollStoryMarqueeSection: React.FC<ScrollStoryMarqueeProps> = ({
   topText = 'PRIZE FOR DICE',
@@ -275,46 +276,79 @@ export const ScrollStoryMarqueeSection: React.FC<ScrollStoryMarqueeProps> = ({
     if (prefersReduced) return;
 
     let rafId = 0;
+    let lastTime = performance.now();
     let lastScrollY = window.scrollY;
-    let scrollVelocity = 0;
+
+    // Two-stage smoothed scroll velocity (px/sec) for silky inertia across all refresh rates
+    let targetScrollVelocity = 0;
+    let smoothScrollVelocity = 0;
 
     let topOffset = 0;
     let bottomOffset = 0;
+    let topHalf = topSolidRef.current ? topSolidRef.current.scrollWidth / 2 : 1200;
+    let bottomHalf = bottomSolidRef.current ? bottomSolidRef.current.scrollWidth / 2 : 1200;
 
-    // Comfortable idle drift RIGHT (+): top noticeably slower than bottom
-    const topIdleSpeed = 0.42;
-    const bottomIdleSpeed = 0.85;
+    // Lively, smooth idle drift (px/sec): top moves LEFT (-), bottom moves RIGHT (+)
+    const topIdleSpeed = -58;
+    const bottomIdleSpeed = 76;
+
+    const measureTracks = () => {
+      if (topSolidRef.current && topSolidRef.current.scrollWidth > 0) {
+        topHalf = topSolidRef.current.scrollWidth / 2;
+      }
+      if (bottomSolidRef.current && bottomSolidRef.current.scrollWidth > 0) {
+        bottomHalf = bottomSolidRef.current.scrollWidth / 2;
+      }
+    };
+
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measureTracks) : null;
+    if (resizeObserver) {
+      if (topSolidRef.current) resizeObserver.observe(topSolidRef.current);
+      if (bottomSolidRef.current) resizeObserver.observe(bottomSolidRef.current);
+    }
+
+    document.fonts?.ready.then(measureTracks).catch(() => {});
 
     const handleScroll = () => {
       const currentY = window.scrollY;
       const delta = currentY - lastScrollY;
       lastScrollY = currentY;
-      scrollVelocity += delta * 0.14;
-      scrollVelocity = Math.max(-7, Math.min(7, scrollVelocity));
+      targetScrollVelocity += delta * 1.45;
+      targetScrollVelocity = Math.max(-135, Math.min(135, targetScrollVelocity));
     };
 
     window.addEventListener('scroll', handleScroll, { passive: true });
+    window.addEventListener('resize', measureTracks, { passive: true });
 
     const wrapOffset = (val: number, halfWidth: number) => {
       if (halfWidth <= 0) return 0;
       return (((val % halfWidth) + halfWidth) % halfWidth) - halfWidth;
     };
 
-    const tick = () => {
-      scrollVelocity *= 0.9;
-      if (Math.abs(scrollVelocity) < 0.005) scrollVelocity = 0;
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      lastTime = now;
 
-      topOffset += topIdleSpeed + scrollVelocity * 0.65;
-      bottomOffset += bottomIdleSpeed + scrollVelocity * 1.0;
+      // Exponential decay keeps motion smooth and identical on 60Hz, 120Hz, and 144Hz screens
+      targetScrollVelocity *= Math.exp(-dt * 3.4);
+      if (Math.abs(targetScrollVelocity) < 0.05) targetScrollVelocity = 0;
 
-      const topHalf = topSolidRef.current ? topSolidRef.current.scrollWidth / 2 : 1200;
-      const bottomHalf = bottomSolidRef.current ? bottomSolidRef.current.scrollWidth / 2 : 1200;
+      const blend = 1 - Math.exp(-dt * 5.2);
+      smoothScrollVelocity += (targetScrollVelocity - smoothScrollVelocity) * blend;
+      if (Math.abs(smoothScrollVelocity) < 0.05 && targetScrollVelocity === 0) {
+        smoothScrollVelocity = 0;
+      }
+
+      // Opposite directions both at rest and during scroll
+      topOffset += (topIdleSpeed - smoothScrollVelocity * 0.7) * dt;
+      bottomOffset += (bottomIdleSpeed + smoothScrollVelocity * 1.0) * dt;
 
       const wrappedTop = wrapOffset(topOffset, topHalf);
       const wrappedBottom = wrapOffset(bottomOffset, bottomHalf);
 
-      const topTransform = `translate3d(${wrappedTop}px, 0, 0)`;
-      const bottomTransform = `translate3d(${wrappedBottom}px, 0, 0)`;
+      const topTransform = `translate3d(${wrappedTop.toFixed(2)}px, 0, 0)`;
+      const bottomTransform = `translate3d(${wrappedBottom.toFixed(2)}px, 0, 0)`;
 
       if (topSolidRef.current) topSolidRef.current.style.transform = topTransform;
       if (topOutlineRef.current) topOutlineRef.current.style.transform = topTransform;
@@ -327,9 +361,11 @@ export const ScrollStoryMarqueeSection: React.FC<ScrollStoryMarqueeProps> = ({
     rafId = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(rafId);
+      resizeObserver?.disconnect();
       window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('resize', measureTracks);
     };
-  }, []);
+  }, [topText, bottomText, bottomRightPrefix]);
 
   const renderTrackItems = (label: string, outlined: boolean, isTopRow: boolean) => {
     const repeats = [0, 1, 2, 3, 4, 5];
@@ -387,18 +423,18 @@ export const ScrollStoryMarqueeSection: React.FC<ScrollStoryMarqueeProps> = ({
   return (
     <section
       id="story"
-      className="relative bg-transparent text-[#111111] overflow-hidden pt-10 sm:pt-14 pb-20 sm:pb-28"
+      className="relative bg-transparent text-[#111111] overflow-x-clip overflow-y-visible pt-10 sm:pt-14 pb-20 sm:pb-28"
     >
       <div className="relative">
         {/* Layer 1 (Solid text behind cards) */}
-        <div className="relative z-0 select-none overflow-hidden">
-          <div className="overflow-hidden py-1">
-            <div ref={topSolidRef} className="flex w-max will-change-transform">
+        <div className="relative z-0 select-none overflow-x-clip overflow-y-visible">
+          <div className="overflow-x-clip overflow-y-visible py-1">
+            <div ref={topSolidRef} className="flex w-max will-change-transform backface-hidden">
               {renderTrackItems(topText, false, true)}
             </div>
           </div>
-          <div className="overflow-hidden pt-2 pb-10 sm:pb-12">
-            <div ref={bottomSolidRef} className="flex w-max will-change-transform">
+          <div className="overflow-x-clip overflow-y-visible pt-8 sm:pt-10 lg:pt-12 pb-[clamp(3.75rem,6.8vw,6rem)]">
+            <div ref={bottomSolidRef} className="flex w-max will-change-transform backface-hidden">
               {renderTrackItems(bottomText, false, false)}
             </div>
           </div>
@@ -406,23 +442,26 @@ export const ScrollStoryMarqueeSection: React.FC<ScrollStoryMarqueeProps> = ({
 
         {/* Layer 2 (Synchronized hollow outline text overlapping top of cards) */}
         <div
-          className="pointer-events-none absolute inset-x-0 top-0 z-20 select-none overflow-hidden"
+          className="pointer-events-none absolute inset-x-0 top-0 z-20 select-none overflow-x-clip overflow-y-visible"
           aria-hidden="true"
         >
-          <div className="overflow-hidden py-1">
-            <div ref={topOutlineRef} className="flex w-max will-change-transform">
+          <div className="overflow-x-clip overflow-y-visible py-1">
+            <div ref={topOutlineRef} className="flex w-max will-change-transform backface-hidden">
               {renderTrackItems(topText, true, true)}
             </div>
           </div>
-          <div className="overflow-hidden pt-2 pb-10 sm:pb-12">
-            <div ref={bottomOutlineRef} className="flex w-max will-change-transform">
+          <div className="overflow-x-clip overflow-y-visible pt-8 sm:pt-10 lg:pt-12 pb-[clamp(3.75rem,6.8vw,6rem)]">
+            <div
+              ref={bottomOutlineRef}
+              className="flex w-max will-change-transform backface-hidden [filter:drop-shadow(0_0_1px_rgba(17,17,17,0.72))_drop-shadow(0_2px_6px_rgba(17,17,17,0.38))]"
+            >
               {renderTrackItems(bottomText, true, false)}
             </div>
           </div>
         </div>
 
-        {/* Main Story Grid overlapping the bottom edge of Row 2 */}
-        <div className="relative z-10 -mt-12 sm:-mt-16 lg:-mt-20">{children}</div>
+        {/* Main Story Grid overlapping the lower edge of Row 2 */}
+        <div className="relative z-10 -mt-[clamp(5rem,10vw,9.25rem)]">{children}</div>
       </div>
     </section>
   );

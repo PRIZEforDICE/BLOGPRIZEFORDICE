@@ -20,8 +20,8 @@ import {
   ArticleStatus,
   CmsArticle,
   DEFAULT_SITE_SETTINGS,
-  EDITORIAL_CATEGORIES,
   EditorialCategory,
+  normalizeEditorialCategory,
   SiteSettings,
 } from '../types/cms';
 
@@ -176,10 +176,39 @@ export async function fetchSiteSettings(): Promise<SiteSettings> {
       return DEFAULT_SITE_SETTINGS;
     }
     const data = snap.data() as Partial<SiteSettings>;
-    return {
+    const merged: SiteSettings = {
       ...DEFAULT_SITE_SETTINGS,
       ...data,
     };
+    // Seamlessly upgrade exact untouched legacy template defaults to current DICE defaults
+    if (merged.navStoryLabel === 'THE STORY') {
+      merged.navStoryLabel = DEFAULT_SITE_SETTINGS.navStoryLabel;
+    }
+    if (merged.lyricsHeading === 'BTS’ ‘ARIRANG’ Lyrics') {
+      merged.lyricsHeading = DEFAULT_SITE_SETTINGS.lyricsHeading;
+    }
+    if (merged.allThingsHeading === 'ALL THINGS BTS') {
+      merged.allThingsHeading = DEFAULT_SITE_SETTINGS.allThingsHeading;
+    }
+    if (merged.socialXUrl === 'https://x.com/_candyclover') {
+      merged.socialXUrl = DEFAULT_SITE_SETTINGS.socialXUrl;
+    }
+    if (merged.socialFacebookUrl === 'https://www.facebook.com/bts.candyclover') {
+      merged.socialFacebookUrl = DEFAULT_SITE_SETTINGS.socialFacebookUrl;
+    }
+    if (merged.socialInstagramUrl === 'https://www.instagram.com/_candyclover/') {
+      merged.socialInstagramUrl = DEFAULT_SITE_SETTINGS.socialInstagramUrl;
+    }
+    if (merged.defaultPhotoCredit === 'Cr. Unkown') {
+      merged.defaultPhotoCredit = DEFAULT_SITE_SETTINGS.defaultPhotoCredit;
+    }
+    if (merged.footerCopyright === '© 2013-2026 PRIZE FOR DICE. All rights reserved.') {
+      merged.footerCopyright = DEFAULT_SITE_SETTINGS.footerCopyright;
+    }
+    if (merged.manifestoQuote === '“เพราะเราไม่มีช้อยส์ไม่สำเร็จ เราต้องสำเร็จให้ได้สักทาง”') {
+      merged.manifestoQuote = DEFAULT_SITE_SETTINGS.manifestoQuote;
+    }
+    return merged;
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, `${SITE_SETTINGS_PATH}/main`);
   }
@@ -277,11 +306,15 @@ export async function fetchPublishedArticles(): Promise<CmsArticle[]> {
       limit(100)
     );
     const snap = await getDocs(q);
-    return snap.docs.map((d) => ({
-      ...(d.data() as CmsArticle),
-      id: d.id,
-      isFromFirestore: true,
-    }));
+    return snap.docs.map((d) => {
+      const data = d.data() as CmsArticle;
+      return {
+        ...data,
+        id: d.id,
+        category: normalizeEditorialCategory(data.category),
+        isFromFirestore: true,
+      };
+    });
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, ARTICLES_PATH);
   }
@@ -291,14 +324,25 @@ export async function fetchAllArticlesForAdmin(): Promise<CmsArticle[]> {
   try {
     const q = query(collection(db, ARTICLES_PATH), limit(150));
     const snap = await getDocs(q);
-    return snap.docs.map((d) => ({
-      ...(d.data() as CmsArticle),
-      id: d.id,
-      isFromFirestore: true,
-    }));
+    return snap.docs.map((d) => {
+      const data = d.data() as CmsArticle;
+      return {
+        ...data,
+        id: d.id,
+        category: normalizeEditorialCategory(data.category),
+        isFromFirestore: true,
+      };
+    });
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, ARTICLES_PATH);
   }
+}
+
+function toFirestoreCategory(category: EditorialCategory): string {
+  if (category === 'DICE ANNIVERSARY') return 'BTS ANNIVERSARY';
+  if (category === 'IN T-POP SCENE') return 'IN K-POP SCENE';
+  if (category === 'สุนทรพจน์ DICE') return 'สุนทรพจน์ BTS';
+  return category;
 }
 
 function buildArticlePayload(
@@ -307,11 +351,7 @@ function buildArticlePayload(
   ownerUid: string,
   createdAtValue: unknown
 ) {
-  const validCategory: EditorialCategory = EDITORIAL_CATEGORIES.includes(
-    input.category as EditorialCategory
-  )
-    ? (input.category as EditorialCategory)
-    : 'THE LATEST';
+  const validCategory: EditorialCategory = normalizeEditorialCategory(input.category);
 
   const status: ArticleStatus = input.status === 'draft' ? 'draft' : 'published';
   const cleanBody = (input.body || [])
@@ -326,9 +366,9 @@ function buildArticlePayload(
   const payload: Record<string, unknown> = {
     id: docId,
     title: clampString(input.title, 'บทความใหม่ PRIZE FOR DICE', 240),
-    category: validCategory,
+    category: toFirestoreCategory(validCategory),
     status,
-    author: clampString(input.author, 'CANDY', 80),
+    author: clampString(input.author, 'PRIZE FOR DICE', 80),
     date: clampString(input.date, 'December 16, 2026', 60),
     readTime: clampString(input.readTime, '4 min read', 40),
     excerpt: clampString(input.excerpt, cleanBody[0], 500),

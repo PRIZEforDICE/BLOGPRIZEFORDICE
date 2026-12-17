@@ -59,7 +59,7 @@ function createBlankArticle(defaultCredit: string): CmsArticle {
     title: '',
     category: 'THE LATEST',
     status: 'published',
-    author: 'CANDY',
+    author: 'PRIZE FOR DICE',
     date: new Date().toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'long',
@@ -68,7 +68,7 @@ function createBlankArticle(defaultCredit: string): CmsArticle {
     readTime: '4 min read',
     image: CURATED_EDITORIAL_IMAGES[0].path,
     inlineImage: CURATED_EDITORIAL_IMAGES[0].path,
-    inlineCaption: defaultCredit || 'Cr. Unkown',
+    inlineCaption: defaultCredit || 'Cr. DICE / PRIZE FOR DICE',
     heroBgText: 'PRIZE FOR DICE',
     leadHeading: '',
     excerpt: '',
@@ -1100,7 +1100,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
                   <div className="p-4 rounded-xl border border-neutral-200 space-y-3">
                     <label className="flex items-center justify-between text-xs font-semibold cursor-pointer">
-                      <span>หมวด 5: ALL THINGS BTS</span>
+                      <span>หมวด 5: ALL THINGS DICE</span>
                       <input
                         type="checkbox"
                         checked={settingsDraft.showAllThingsSection}

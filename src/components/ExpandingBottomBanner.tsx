@@ -22,9 +22,9 @@ export const ExpandingBottomBanner: React.FC<ExpandingBottomBannerProps> = ({
   });
 
   const smoothProgress = useSpring(scrollYProgress, {
-    stiffness: 110,
-    damping: 26,
-    mass: 0.45,
+    stiffness: 34,
+    damping: 28,
+    mass: 1.05,
   });
 
   // Gradually expand from a compact centered lockup into a full-viewport showcase
@@ -45,7 +45,7 @@ export const ExpandingBottomBanner: React.FC<ExpandingBottomBannerProps> = ({
             scale: bannerScale,
             opacity: bannerOpacity,
           }}
-          className="w-full max-w-[1440px] mx-auto flex flex-col items-center justify-center text-center gap-6 sm:gap-8 will-change-transform bg-transparent"
+          className="w-full mx-auto flex flex-col items-center justify-center text-center gap-6 sm:gap-8 will-change-transform bg-transparent"
         >
           {/* Clean Editorial Kicker flanked by Hairlines */}
           <motion.div

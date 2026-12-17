@@ -40,7 +40,7 @@ export const ReaderModal: React.FC<ReaderModalProps> = ({ entry, onClose }) => {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: 0.45, ease: [0.12, 1, 0.24, 1] }}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-sm p-4 sm:p-6"
           role="dialog"
           aria-modal="true"
@@ -49,11 +49,11 @@ export const ReaderModal: React.FC<ReaderModalProps> = ({ entry, onClose }) => {
         >
           <motion.div
             key="reader-modal-panel"
-            initial={{ opacity: 0, scale: 0.96, y: 14 }}
+            initial={{ opacity: 0, scale: 0.96, y: 16 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 10 }}
-            transition={{ duration: 0.36, ease: [0.19, 1, 0.22, 1] }}
-            className="relative w-full max-w-3xl max-h-[88vh] overflow-y-auto overscroll-contain bg-white text-[#111111] border border-neutral-200 rounded-[28px] shadow-2xl"
+            transition={{ duration: 0.85, ease: [0.12, 1, 0.24, 1] }}
+            className="relative w-full max-w-3xl max-h-[88vh] overflow-y-auto overscroll-contain bg-white text-[#111111] border border-neutral-200 rounded-[22px] shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
         <div className="sticky top-0 z-10 flex items-center justify-between gap-4 px-6 py-4 bg-white/95 backdrop-blur-md border-b border-neutral-200">
@@ -96,13 +96,15 @@ export const ReaderModal: React.FC<ReaderModalProps> = ({ entry, onClose }) => {
             <p className="text-sm text-neutral-600 leading-relaxed">{entry.excerpt}</p>
           </div>
 
-          <div className="w-full aspect-[4/3] sm:aspect-[16/10] rounded-[22px] overflow-hidden border border-neutral-200 bg-[#F5F2FC]">
-            <EditorialArtwork
-              image={entry.image}
-              alt={entry.title}
-              variant={entry.artworkVariant}
-              accentTone={entry.accentTone}
-            />
+          <div className="group w-full aspect-[4/3] sm:aspect-[16/10] rounded-[20px] overflow-hidden isolate border border-neutral-200 bg-[#F5F2FC]">
+            <div className="w-full h-full will-change-transform transition-transform duration-[2200ms] ease-[cubic-bezier(0.12,1,0.24,1)] group-hover:scale-[1.08]">
+              <EditorialArtwork
+                image={entry.image}
+                alt={entry.title}
+                variant={entry.artworkVariant}
+                accentTone={entry.accentTone}
+              />
+            </div>
           </div>
 
           {entry.originalLyrics || entry.thaiLyrics ? (
@@ -128,7 +130,7 @@ export const ReaderModal: React.FC<ReaderModalProps> = ({ entry, onClose }) => {
               {entry.thaiLyrics && (
                 <div className="p-5 rounded-lg bg-[#FAF8FF] border border-purple-100 space-y-4">
                   <div className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
-                    คำแปลภาษาไทย (CANDYCLOVER)
+                    เรื่องราวและโน้ตเพลง (PRIZE FOR DICE)
                   </div>
                   {entry.thaiLyrics.map((block, idx) => (
                     <div key={idx} className="space-y-1.5">
@@ -199,7 +201,7 @@ export const ArchiveModal: React.FC<ArchiveModalProps> = ({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: 0.45, ease: [0.12, 1, 0.24, 1] }}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-sm p-4 sm:p-6"
           role="dialog"
           aria-modal="true"
@@ -208,11 +210,11 @@ export const ArchiveModal: React.FC<ArchiveModalProps> = ({
         >
           <motion.div
             key="archive-modal-panel"
-            initial={{ opacity: 0, scale: 0.96, y: 14 }}
+            initial={{ opacity: 0, scale: 0.96, y: 16 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 8 }}
-            transition={{ duration: 0.36, ease: [0.19, 1, 0.22, 1] }}
-            className="w-full max-w-3xl max-h-[85vh] overflow-y-auto overscroll-contain bg-white text-[#111111] border border-neutral-200 rounded-[28px] shadow-2xl"
+            exit={{ opacity: 0, scale: 0.96, y: 10 }}
+            transition={{ duration: 0.85, ease: [0.12, 1, 0.24, 1] }}
+            className="w-full max-w-3xl max-h-[85vh] overflow-y-auto overscroll-contain bg-white text-[#111111] border border-neutral-200 rounded-[22px] shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
         <div className="sticky top-0 z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-6 py-4 bg-white/95 backdrop-blur-md border-b border-neutral-200">
@@ -272,8 +274,10 @@ export const ArchiveModal: React.FC<ArchiveModalProps> = ({
                 className="w-full text-left px-6 py-4 hover:bg-neutral-50 transition-colors flex items-center justify-between gap-4 group cursor-pointer"
               >
                 <div className="flex items-center gap-4 min-w-0 flex-1">
-                  <div className="w-20 sm:w-24 aspect-[4/3] rounded-2xl overflow-hidden bg-neutral-100 shrink-0">
-                    <EditorialArtwork image={item.image} alt={item.title} />
+                  <div className="w-24 sm:w-28 aspect-[4/3] rounded-[14px] overflow-hidden isolate bg-neutral-100 shrink-0">
+                    <div className="w-full h-full will-change-transform transition-transform duration-[2000ms] ease-[cubic-bezier(0.12,1,0.24,1)] group-hover:scale-[1.12]">
+                      <EditorialArtwork image={item.image} alt={item.title} />
+                    </div>
                   </div>
                   <div className="space-y-1 min-w-0">
                     <div className="flex items-center gap-2 text-xs text-neutral-500">
@@ -334,7 +338,7 @@ export const CollabModal: React.FC<CollabModalProps> = ({ isOpen, onClose }) => 
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: 0.45, ease: [0.12, 1, 0.24, 1] }}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-sm p-4"
           role="dialog"
           aria-modal="true"
@@ -343,11 +347,11 @@ export const CollabModal: React.FC<CollabModalProps> = ({ isOpen, onClose }) => 
         >
           <motion.div
             key="collab-modal-panel"
-            initial={{ opacity: 0, scale: 0.96, y: 12 }}
+            initial={{ opacity: 0, scale: 0.96, y: 14 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 8 }}
-            transition={{ duration: 0.34, ease: [0.19, 1, 0.22, 1] }}
-            className="w-full max-w-lg max-h-[90vh] overflow-y-auto overscroll-contain bg-white text-[#111111] border border-neutral-200 rounded-[28px] shadow-2xl"
+            exit={{ opacity: 0, scale: 0.96, y: 10 }}
+            transition={{ duration: 0.85, ease: [0.12, 1, 0.24, 1] }}
+            className="w-full max-w-lg max-h-[90vh] overflow-y-auto overscroll-contain bg-white text-[#111111] border border-neutral-200 rounded-[22px] shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
         <div className="sticky top-0 z-10 bg-white/95 backdrop-blur-md border-b border-neutral-200 px-6 py-4 flex items-center justify-between gap-4">
@@ -478,7 +482,7 @@ export const SupportModal: React.FC<SupportModalProps> = ({ isOpen, onClose }) =
   useBodyScrollLock(isOpen);
 
   const handleCopy = () => {
-    navigator.clipboard?.writeText('6282273061');
+    navigator.clipboard?.writeText('https://www.prizefordice.com');
     setCopiedBank(true);
     setTimeout(() => setCopiedBank(false), 1800);
   };
@@ -491,7 +495,7 @@ export const SupportModal: React.FC<SupportModalProps> = ({ isOpen, onClose }) =
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: 0.45, ease: [0.12, 1, 0.24, 1] }}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-sm p-4"
           role="dialog"
           aria-modal="true"
@@ -500,11 +504,11 @@ export const SupportModal: React.FC<SupportModalProps> = ({ isOpen, onClose }) =
         >
           <motion.div
             key="support-modal-panel"
-            initial={{ opacity: 0, scale: 0.96, y: 12 }}
+            initial={{ opacity: 0, scale: 0.96, y: 14 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 8 }}
-            transition={{ duration: 0.34, ease: [0.19, 1, 0.22, 1] }}
-            className="w-full max-w-md max-h-[90vh] overflow-y-auto overscroll-contain bg-white text-[#111111] border border-neutral-200 rounded-[28px] shadow-2xl"
+            exit={{ opacity: 0, scale: 0.96, y: 10 }}
+            transition={{ duration: 0.85, ease: [0.12, 1, 0.24, 1] }}
+            className="w-full max-w-md max-h-[90vh] overflow-y-auto overscroll-contain bg-white text-[#111111] border border-neutral-200 rounded-[22px] shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
         <div className="sticky top-0 z-10 bg-white/95 backdrop-blur-md border-b border-neutral-200 px-6 py-4 flex items-center justify-between gap-4">
@@ -529,13 +533,13 @@ export const SupportModal: React.FC<SupportModalProps> = ({ isOpen, onClose }) =
           Every contribution helps us keep the stories alive.
         </p>
 
-        <div className="p-4 rounded-2xl bg-neutral-50 border border-neutral-200 space-y-3">
+        <div className="p-4 rounded-[16px] bg-neutral-50 border border-neutral-200 space-y-3">
           <div className="text-xs uppercase tracking-wider text-neutral-500">
-            Kasikornbank · Nichaya J.
+            PRIZE FOR DICE Community
           </div>
           <div className="flex items-center justify-between gap-3">
-            <span className="font-mono tabular-nums text-base font-semibold text-[#111111]">
-              6282273061
+            <span className="font-mono text-sm font-semibold text-[#111111]">
+              www.prizefordice.com
             </span>
             <button
               type="button"
@@ -547,18 +551,18 @@ export const SupportModal: React.FC<SupportModalProps> = ({ isOpen, onClose }) =
               ) : (
                 <Copy className="w-3.5 h-3.5" />
               )}
-              <span>{copiedBank ? 'คัดลอกแล้ว' : 'คัดลอกเลขบัญชี'}</span>
+              <span>{copiedBank ? 'คัดลอกแล้ว' : 'คัดลอกลิงก์'}</span>
             </button>
           </div>
         </div>
 
         <a
-          href="https://coff.ee/_candyclover"
+          href="https://www.prizefordice.com"
           target="_blank"
           rel="noreferrer"
           className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 text-xs font-semibold bg-[#111111] text-white rounded-full hover:bg-[#7C3AED] active:scale-[0.98] transition-all"
         >
-          <span>buy us coffee ♡</span>
+          <span>ALWAYS FOR DICE ♡</span>
           <ArrowUpRight className="w-3.5 h-3.5" />
         </a>
         </div>

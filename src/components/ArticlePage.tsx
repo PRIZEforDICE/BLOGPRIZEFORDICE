@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, Pencil, Share2 } from 'lucide-react';
-import { motion } from 'motion/react';
+import { motion, useScroll, useSpring, useTransform } from 'motion/react';
 import { EditorialEntry } from '../data/candycloverData';
 import { EditorialArtwork } from './EditorialArtwork';
+import { SequentialUnderlineText } from './SequentialUnderlineText';
 import { useTouchBlogSelect } from '../hooks/useTouchBlogSelect';
 import { renderRichBodyBlocks } from '../utils/richText';
 
@@ -13,46 +14,51 @@ interface ArticlePageProps {
   isAdmin?: boolean;
   onEditArticle?: (entry: EditorialEntry) => void;
   onBack: () => void;
+  backLabel?: string;
   onSelectEntry: (entry: EditorialEntry) => void;
 }
 
 export const ArticlePage: React.FC<ArticlePageProps> = ({
   entry,
   relatedEntries,
-  defaultPhotoCredit = 'Cr. Unkown',
+  defaultPhotoCredit = 'Cr. DICE / PRIZE FOR DICE',
   isAdmin = false,
   onEditArticle,
   onBack,
+  backLabel = 'กลับหน้าหลัก',
   onSelectEntry,
 }) => {
-  const [scrollY, setScrollY] = useState(0);
   const [copied, setCopied] = useState(false);
   const [heroLoaded, setHeroLoaded] = useState(false);
-  const heroImgRef = React.useRef<HTMLImageElement | null>(null);
+  const heroSectionRef = useRef<HTMLElement | null>(null);
+  const heroImgRef = useRef<HTMLImageElement | null>(null);
   const { armedId, handlePointerDown, handleKeyDown, handleActivate } =
     useTouchBlogSelect(onSelectEntry);
 
+  const { scrollYProgress } = useScroll({
+    target: heroSectionRef,
+    offset: ['start start', 'end start'],
+  });
+
+  const smoothHeroProgress = useSpring(scrollYProgress, {
+    stiffness: 36,
+    damping: 28,
+    mass: 0.95,
+  });
+
   useEffect(() => {
-    setScrollY(window.scrollY);
     if (heroImgRef.current?.complete && heroImgRef.current.naturalWidth > 0) {
       setHeroLoaded(true);
     } else {
       setHeroLoaded(false);
     }
-
-    const handleScroll = () => {
-      setScrollY(window.scrollY);
-    };
-
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
   }, [entry.id]);
 
-  // Fade hero headline, author & scroll indicator out as user scrolls down
-  const fadeProgress = Math.min(1, Math.max(0, scrollY / 360));
-  const titleOpacity = Math.max(0, 1 - fadeProgress * 1.18);
-  const titleTranslateY = -fadeProgress * 32;
-  const bgScale = 1 + fadeProgress * 0.05;
+  // Fade hero headline, author & scroll indicator out smoothly as user scrolls down
+  const titleOpacity = useTransform(smoothHeroProgress, [0, 0.42], [1, 0]);
+  const titleTranslateY = useTransform(smoothHeroProgress, [0, 0.48], [0, -36]);
+  const bgScale = useTransform(smoothHeroProgress, [0, 0.9], [1, 1.07]);
+  const titlePointerEvents = useTransform(titleOpacity, (v) => (v < 0.08 ? 'none' : 'auto'));
 
   const heroImage =
     entry.image ||
@@ -69,14 +75,17 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
   };
 
   return (
-    <article className="bg-white text-[#111111]">
+    <article className="bg-white text-[#111111] overflow-x-clip">
       {/* FULLSCREEN HERO BANNER */}
-      <section className="relative min-h-[100svh] w-full overflow-hidden flex flex-col items-center justify-center bg-[#121016]">
+      <section
+        ref={heroSectionRef}
+        className="relative min-h-[100svh] w-full overflow-hidden flex flex-col items-center justify-center bg-[#121016]"
+      >
         {/* Fullscreen Hero Photography Layer with Measured Editorial Contrast Scrim */}
-        <div
+        <motion.div
           aria-hidden="true"
-          className="absolute inset-0 transition-transform duration-100 ease-out"
-          style={{ transform: `scale(${bgScale})` }}
+          className="absolute inset-0 will-change-transform"
+          style={{ scale: bgScale }}
         >
           <img
             ref={heroImgRef}
@@ -84,45 +93,45 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
             alt={entry.title}
             referrerPolicy="no-referrer"
             onLoad={() => setHeroLoaded(true)}
-            className={`w-full h-full object-cover object-center transition-all duration-1000 ease-[cubic-bezier(0.19,1,0.22,1)] ${
+            className={`w-full h-full object-cover object-center transition-all duration-[2100ms] ease-[cubic-bezier(0.12,1,0.24,1)] ${
               heroLoaded ? 'opacity-85 scale-100' : 'opacity-0 scale-105'
             }`}
           />
           <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/35 to-black/82" />
-        </div>
+        </motion.div>
 
         {/* Centered Title Block (graceful staggered entrance + fades cleanly on scroll) */}
-        <div
+        <motion.div
           className="relative z-10 max-w-4xl mx-auto px-5 sm:px-8 pt-20 pb-12 text-center flex flex-col items-center gap-5 will-change-transform"
           style={{
             opacity: titleOpacity,
-            transform: `translate3d(0, ${titleTranslateY}px, 0)`,
-            pointerEvents: titleOpacity < 0.08 ? 'none' : 'auto',
+            y: titleTranslateY,
+            pointerEvents: titlePointerEvents,
           }}
         >
           <motion.span
-            initial={{ opacity: 0, y: 12 }}
+            initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, delay: 0.08, ease: [0.19, 1, 0.22, 1] }}
+            transition={{ duration: 1.5, delay: 0.14, ease: [0.12, 1, 0.24, 1] }}
             className="text-xs font-medium tracking-[0.2em] uppercase text-white/80"
           >
             {entry.category}
           </motion.span>
 
           <motion.h1
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.85, delay: 0.16, ease: [0.19, 1, 0.22, 1] }}
-            className="text-2xl sm:text-4xl lg:text-[44px] font-bold text-white leading-[1.3] max-w-3xl text-balance drop-shadow-[0_2px_20px_rgba(0,0,0,0.45)]"
+            transition={{ duration: 1.9, delay: 0.26, ease: [0.12, 1, 0.24, 1] }}
+            className="text-2xl sm:text-4xl lg:text-[48px] font-bold text-white leading-[1.3] max-w-3xl text-balance drop-shadow-[0_2px_20px_rgba(0,0,0,0.45)]"
           >
             {entry.title}
           </motion.h1>
 
           {/* Clean Unboxed Editorial Byline */}
           <motion.div
-            initial={{ opacity: 0, y: 16 }}
+            initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.78, delay: 0.26, ease: [0.19, 1, 0.22, 1] }}
+            transition={{ duration: 1.7, delay: 0.42, ease: [0.12, 1, 0.24, 1] }}
             className="flex flex-wrap items-center justify-center gap-2 text-xs text-white/85 pt-2"
           >
             <span className="font-medium text-white">{entry.author}</span>
@@ -131,10 +140,10 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
             <span aria-hidden="true">·</span>
             <span>{entry.readTime}</span>
           </motion.div>
-        </div>
+        </motion.div>
 
         {/* Bottom-center animated scroll indicator */}
-        <button
+        <motion.button
           type="button"
           onClick={() =>
             document.getElementById('article-body')?.scrollIntoView({ behavior: 'smooth' })
@@ -143,39 +152,39 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
           className="absolute bottom-7 left-1/2 -translate-x-1/2 z-10 w-6 h-10 rounded-full border border-white/75 flex justify-center pt-2 hover:border-white transition-colors cursor-pointer"
           style={{
             opacity: titleOpacity,
-            pointerEvents: titleOpacity < 0.08 ? 'none' : 'auto',
+            pointerEvents: titlePointerEvents,
           }}
         >
           <span className="w-1 h-2 rounded-full bg-white animate-bounce" />
-        </button>
+        </motion.button>
 
         {/* Bottom-left rounded editorial back control */}
         <button
           type="button"
           onClick={onBack}
-          className="group absolute bottom-6 left-4 sm:left-8 z-20 inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-black/50 backdrop-blur-md hover:bg-black/80 border border-white/25 text-xs font-medium text-white active:scale-[0.97] transition-all cursor-pointer"
+          className="group absolute bottom-6 left-4 sm:left-8 z-20 inline-flex items-center gap-2 px-4 py-2.5 rounded-[10px] bg-black/50 backdrop-blur-md hover:bg-black/80 border border-white/25 text-xs font-medium text-white active:scale-[0.97] transition-all duration-500 cursor-pointer"
         >
-          <ArrowLeft className="w-3.5 h-3.5 transition-transform duration-200 group-hover:-translate-x-0.5" />
-          <span>กลับหน้าหลัก</span>
+          <ArrowLeft className="w-3.5 h-3.5 transition-transform duration-500 group-hover:-translate-x-0.5" />
+          <span>{backLabel}</span>
         </button>
 
         {isAdmin && onEditArticle && (
           <button
             type="button"
             onClick={() => onEditArticle(entry)}
-            className="absolute bottom-6 right-4 sm:right-8 z-20 inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#111111]/90 hover:bg-[#7C3AED] border border-white/20 text-white text-xs font-medium shadow-lg active:scale-[0.97] transition-all cursor-pointer"
+            className="absolute bottom-6 right-4 sm:right-8 z-20 inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[10px] bg-[#111111]/90 hover:bg-[#7C3AED] border border-white/20 text-white text-xs font-medium shadow-lg active:scale-[0.97] transition-all duration-500 cursor-pointer"
           >
             <Pencil className="w-3.5 h-3.5" />
             <span>แก้ไขบทความนี้</span>
           </button>
         )}
 
-        {/* Bottom-right circular share button */}
+        {/* Bottom-right share button */}
         <button
           type="button"
           onClick={handleShare}
           aria-label="แชร์บทความ"
-          className="fixed bottom-6 right-5 sm:right-8 z-40 inline-flex items-center justify-center w-11 h-11 rounded-full bg-[#111111] hover:bg-[#7C3AED] text-white border border-white/15 shadow-lg active:scale-[0.95] transition-all cursor-pointer"
+          className="fixed bottom-6 right-5 sm:right-8 z-40 inline-flex items-center justify-center w-11 h-11 rounded-[12px] bg-[#111111] hover:bg-[#7C3AED] text-white border border-white/15 shadow-lg active:scale-[0.95] transition-all duration-500 cursor-pointer"
         >
           {copied ? <Check className="w-4 h-4" /> : <Share2 className="w-4 h-4" />}
         </button>
@@ -183,24 +192,24 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
 
       {/* ARTICLE EDITORIAL BODY */}
       <section id="article-body" className="bg-white py-14 sm:py-20">
-        <div className="max-w-[760px] mx-auto px-5 sm:px-8 space-y-6">
+        <div className="max-w-[840px] mx-auto px-4 sm:px-8 space-y-6">
           {/* Bold Lead Heading */}
           <motion.h2
-            initial={{ opacity: 0, y: 18 }}
+            initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.25 }}
-            transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-            className="text-xl sm:text-[26px] font-bold text-[#111111] leading-[1.42] tracking-tight text-balance"
+            viewport={{ once: true, amount: 0.15 }}
+            transition={{ duration: 1.6, ease: [0.12, 1, 0.24, 1] }}
+            className="text-xl sm:text-[27px] font-bold text-[#111111] leading-[1.42] tracking-tight text-balance"
           >
             {entry.leadHeading || entry.excerpt}
           </motion.h2>
 
           {/* First 2 Body Paragraphs */}
           <motion.div
-            initial={{ opacity: 0, y: 16 }}
+            initial={{ opacity: 0, y: 18 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.15 }}
-            transition={{ duration: 0.55, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
+            viewport={{ once: true, amount: 0.08 }}
+            transition={{ duration: 1.65, delay: 0.14, ease: [0.12, 1, 0.24, 1] }}
             className="space-y-5 text-[15px] sm:text-base text-[#27272A] leading-[1.88]"
           >
             {renderRichBodyBlocks(entry.body.slice(0, 2))}
@@ -212,7 +221,7 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
               {entry.originalLyrics && (
                 <div className="p-5 rounded-lg bg-[#FAF8FF] border border-purple-100 space-y-4">
                   <div className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
-                    Original Lyrics
+                    Song Info / Lyrics
                   </div>
                   {entry.originalLyrics.map((block, idx) => (
                     <div key={idx} className="space-y-1.5">
@@ -230,7 +239,7 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
               {entry.thaiLyrics && (
                 <div className="p-5 rounded-lg bg-[#FAF8FF] border border-purple-100 space-y-4">
                   <div className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
-                    คำแปลภาษาไทย (PRIZE FOR DICE)
+                    เรื่องราวและโน้ตเพลง (PRIZE FOR DICE)
                   </div>
                   {entry.thaiLyrics.map((block, idx) => (
                     <div key={idx} className="space-y-1.5">
@@ -250,17 +259,19 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
           {/* Centered Mid-Article Photo + Muted Caption */}
           {bodyImage && (
             <motion.figure
-              initial={{ opacity: 0, y: 24, scale: 0.985 }}
+              initial={{ opacity: 0, y: 26, scale: 0.992 }}
               whileInView={{ opacity: 1, y: 0, scale: 1 }}
-              viewport={{ once: true, amount: 0.1 }}
-              transition={{ duration: 0.85, ease: [0.19, 1, 0.22, 1] }}
-              className="my-10 space-y-3"
+              viewport={{ once: true, amount: 0.04 }}
+              transition={{ duration: 1.9, ease: [0.12, 1, 0.24, 1] }}
+              className="my-12 sm:-mx-10 lg:-mx-20 space-y-3"
             >
-              <div className="w-full aspect-[4/3] sm:aspect-[16/11] rounded-[28px] overflow-hidden bg-[#F4F4F5] ring-1 ring-black/[0.06]">
-                <EditorialArtwork
-                  image={bodyImage}
-                  alt={entry.inlineCaption || entry.title}
-                />
+              <div className="group w-full aspect-[4/3] sm:aspect-[16/10] rounded-[26px] overflow-hidden isolate bg-[#F4F4F5] ring-1 ring-black/[0.06]">
+                <div className="w-full h-full will-change-transform transition-transform duration-[2200ms] ease-[cubic-bezier(0.12,1,0.24,1)] group-hover:scale-[1.09]">
+                  <EditorialArtwork
+                    image={bodyImage}
+                    alt={entry.inlineCaption || entry.title}
+                  />
+                </div>
               </div>
               <figcaption className="text-xs text-neutral-500 text-center">
                 {entry.inlineCaption || defaultPhotoCredit}
@@ -279,7 +290,7 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
           {entry.callouts?.map((callout, idx) => (
             <div
               key={idx}
-              className="my-7 bg-[#F5F2FA] px-5 sm:px-7 py-5 space-y-3"
+              className="my-7 rounded-[18px] bg-[#F5F2FA] px-5 sm:px-7 py-5 space-y-3"
             >
               <div className="text-sm sm:text-[15px] font-semibold text-[#111111] text-center underline decoration-neutral-400 underline-offset-4">
                 {callout.title}
@@ -309,16 +320,16 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
             <button
               type="button"
               onClick={onBack}
-              className="group inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-white border border-neutral-200 hover:border-[#111111] hover:bg-neutral-50 text-xs font-medium text-[#111111] active:scale-[0.97] transition-all cursor-pointer"
+              className="group inline-flex items-center gap-2 px-4 py-2.5 rounded-[10px] bg-white border border-neutral-200 hover:border-[#111111] hover:bg-neutral-50 text-xs font-medium text-[#111111] active:scale-[0.97] transition-all duration-500 cursor-pointer"
             >
-              <ArrowLeft className="w-3.5 h-3.5 transition-transform duration-200 group-hover:-translate-x-0.5" />
-              <span>กลับไปหน้าหลัก</span>
+              <ArrowLeft className="w-3.5 h-3.5 transition-transform duration-500 group-hover:-translate-x-0.5" />
+              <span>{backLabel}</span>
             </button>
 
             <button
               type="button"
               onClick={handleShare}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#111111] hover:bg-[#7C3AED] text-xs font-medium text-white active:scale-[0.97] transition-all cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[10px] bg-[#111111] hover:bg-[#7C3AED] text-xs font-medium text-white active:scale-[0.97] transition-all duration-500 cursor-pointer"
             >
               {copied ? <Check className="w-3.5 h-3.5" /> : <Share2 className="w-3.5 h-3.5" />}
               <span>{copied ? 'คัดลอกลิงก์แล้ว' : 'แชร์บทความนี้'}</span>
@@ -329,60 +340,60 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
 
       {/* RELATED STORIES STRIP */}
       {relatedEntries.length > 0 && (
-        <section className="bg-[#FAFAFA] border-t border-neutral-200 py-14 sm:py-18">
-          <div className="max-w-[1200px] mx-auto px-5 sm:px-8 space-y-7">
+        <section className="w-full bg-[#FAFAFA] border-t border-neutral-200 py-14 sm:py-20">
+          <div className="w-full px-3 sm:px-5 lg:px-6 xl:px-7 space-y-7">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold tracking-tight text-[#111111]">
+              <h3 className="text-base font-bold tracking-tight text-[#111111]">
                 อ่านเรื่องราวถัดไป
               </h3>
               <button
                 type="button"
                 onClick={onBack}
-                className="group inline-flex items-center gap-2 px-4 py-2 rounded-full border border-neutral-200 bg-white text-xs font-medium text-[#111111] hover:bg-[#111111] hover:text-white hover:border-[#111111] active:scale-[0.97] transition-all cursor-pointer"
+                className="group inline-flex items-center gap-2 px-4 py-2 rounded-[10px] border border-neutral-200 bg-white text-xs font-medium text-[#111111] hover:bg-[#111111] hover:text-white hover:border-[#111111] active:scale-[0.97] transition-all duration-500 cursor-pointer"
               >
                 <span>ดูเรื่องราวทั้งหมด</span>
-                <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
+                <ArrowRight className="w-3.5 h-3.5 transition-transform duration-500 group-hover:translate-x-0.5" />
               </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 lg:gap-5">
               {relatedEntries.slice(0, 3).map((rel, idx) => (
                 <motion.button
                   key={rel.id}
                   type="button"
-                  initial={{ opacity: 0, y: 24, scale: 0.985 }}
+                  initial={{ opacity: 0, y: 24, scale: 0.992 }}
                   whileInView={{ opacity: 1, y: 0, scale: 1 }}
-                  viewport={{ once: true, amount: 0.08 }}
+                  viewport={{ once: true, amount: 0.02 }}
                   transition={{
-                    duration: 0.8,
-                    delay: idx * 0.1,
-                    ease: [0.19, 1, 0.22, 1],
+                    duration: 1.85,
+                    delay: idx * 0.18,
+                    ease: [0.12, 1, 0.24, 1],
                   }}
                   data-blog-card-id={rel.id}
                   data-armed={armedId === rel.id ? 'true' : 'false'}
                   onPointerDown={handlePointerDown}
                   onKeyDown={handleKeyDown}
                   onClick={() => handleActivate(rel)}
-                  className="group text-left bg-white rounded-[26px] overflow-hidden border border-neutral-200/80 hover:border-neutral-400 data-[armed=true]:border-neutral-400 transition-colors cursor-pointer flex flex-col"
+                  className="group text-left bg-white rounded-[24px] overflow-hidden isolate border border-neutral-200/80 hover:border-neutral-400 data-[armed=true]:border-neutral-400 transition-colors duration-700 cursor-pointer flex flex-col"
                 >
-                  <div className="aspect-[4/3] w-full overflow-hidden bg-neutral-100">
-                    <div className="w-full h-full transition-transform duration-700 ease-[cubic-bezier(0.19,1,0.22,1)] group-hover:scale-[1.04] group-data-[armed=true]:scale-[1.04]">
+                  <div className="aspect-[4/3.3] w-full overflow-hidden bg-neutral-100">
+                    <div className="w-full h-full will-change-transform transition-transform duration-[2200ms] ease-[cubic-bezier(0.12,1,0.24,1)] group-hover:scale-[1.12] group-data-[armed=true]:scale-[1.12]">
                       <EditorialArtwork
                         image={rel.image}
                         alt={rel.title}
                       />
                     </div>
                   </div>
-                  <div className="p-5 space-y-2 flex-1 flex flex-col justify-between">
+                  <div className="p-5 sm:p-6 space-y-2.5 flex-1 flex flex-col justify-between">
                     <div className="space-y-1.5">
                       <div className="text-[11px] font-medium uppercase tracking-wider text-neutral-500">
                         {rel.category}
                       </div>
-                      <h4 className="text-[15px] font-semibold text-[#111111] leading-[1.48]">
-                        <span className="cc-underline-link">{rel.title}</span>
+                      <h4 className="text-[17px] sm:text-[19px] font-semibold text-[#111111] group-hover:text-[#7C3AED] group-data-[armed=true]:text-[#7C3AED] transition-colors duration-700 leading-[1.46]">
+                        <SequentialUnderlineText text={rel.title} />
                       </h4>
                     </div>
-                    <div className="text-[11px] text-neutral-500 pt-1">
+                    <div className="text-xs text-neutral-500 pt-1">
                       {rel.author} · {rel.date}
                     </div>
                   </div>

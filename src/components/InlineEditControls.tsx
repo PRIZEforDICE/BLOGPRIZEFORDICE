@@ -192,11 +192,11 @@ export const AdminSectionBar: React.FC<AdminSectionBarProps> = ({
     <motion.div
       initial={{ opacity: 0, y: -8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-      className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-12 pt-2 pb-1"
+      transition={{ duration: 0.55, ease: [0.12, 1, 0.24, 1] }}
+      className="w-full px-3 sm:px-5 lg:px-6 xl:px-7 pt-2 pb-1"
     >
       <div
-        className={`flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-2xl border text-xs transition-colors ${
+        className={`flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-[12px] border text-xs transition-colors ${
           visible
             ? 'bg-purple-50/75 border-purple-200 text-[#111111]'
             : 'bg-neutral-100 border-dashed border-neutral-300 text-neutral-600'

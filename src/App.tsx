@@ -1,14 +1,19 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { auth, signOutAdmin } from './firebase';
 import { Header } from './components/Header';
 import { EditorialArtwork } from './components/EditorialArtwork';
+import { SequentialUnderlineText } from './components/SequentialUnderlineText';
+import { DiceBlockCursor } from './components/DiceBlockCursor';
 import { ScrollStoryMarqueeSection } from './components/SectionMarquee';
 import { ManifestoQuoteSection } from './components/ManifestoQuoteSection';
 import { ExpandingBottomBanner } from './components/ExpandingBottomBanner';
 import { ArticlePage } from './components/ArticlePage';
+import { DiscographyPage } from './components/DiscographyPage';
+import { LatestPage } from './components/LatestPage';
+import { CriticInterviewPage } from './components/CriticInterviewPage';
 import { ArchiveModal } from './components/ReaderModal';
 import { AdminPage } from './components/AdminPage';
 import {
@@ -55,7 +60,7 @@ const CurvedArrow: React.FC<{ className?: string }> = ({ className = '' }) => (
     height="18"
     viewBox="0 0 22 22"
     fill="none"
-    className={`inline-block transition-transform duration-200 group-hover:translate-x-1 ${className}`}
+    className={`inline-block transition-transform duration-700 ease-[cubic-bezier(0.12,1,0.24,1)] group-hover:translate-x-1 ${className}`}
   >
     <path
       d="M4 11H18M18 11L12.5 5.5M18 11L12.5 16.5"
@@ -68,9 +73,9 @@ const CurvedArrow: React.FC<{ className?: string }> = ({ className = '' }) => (
 );
 
 const ALL_THINGS_TABS = [
-  'BTS ANNIVERSARY',
+  'DICE ANNIVERSARY',
   'HOW TO',
-  'IN K-POP SCENE',
+  'IN T-POP SCENE',
   'THE LETTER',
 ] as const;
 
@@ -81,6 +86,34 @@ function checkIsAdminUrl(): boolean {
   const path = window.location.pathname.replace(/\/+$/, '');
   const params = new URLSearchParams(window.location.search);
   return path === '/admin' || params.get('admin') === '1';
+}
+
+function checkIsDiscographyUrl(): boolean {
+  const path = window.location.pathname.replace(/\/+$/, '');
+  const params = new URLSearchParams(window.location.search);
+  return path === '/discography' || params.get('page') === 'discography';
+}
+
+function checkIsLatestUrl(): boolean {
+  const path = window.location.pathname.replace(/\/+$/, '');
+  const params = new URLSearchParams(window.location.search);
+  return path === '/the-latest' || path === '/latest' || params.get('page') === 'latest';
+}
+
+function checkIsCriticUrl(): boolean {
+  const path = window.location.pathname.replace(/\/+$/, '');
+  const params = new URLSearchParams(window.location.search);
+  return (
+    path === '/the-critic-and-interview' ||
+    path === '/critic-and-interview' ||
+    path === '/critic' ||
+    params.get('page') === 'critic'
+  );
+}
+
+function getCriticTabFromUrl(): CriticTab {
+  const params = new URLSearchParams(window.location.search);
+  return params.get('tab') === 'interview' ? 'THE INTERVIEW' : 'THE CRITIC';
 }
 
 function mergeSectionEntries(
@@ -117,6 +150,23 @@ export default function App() {
   const [publishedArticles, setPublishedArticles] = useState<CmsArticle[]>([]);
   const [adminArticles, setAdminArticles] = useState<CmsArticle[]>([]);
   const [isAdminRoute, setIsAdminRoute] = useState<boolean>(() => checkIsAdminUrl());
+  const [isDiscographyRoute, setIsDiscographyRoute] = useState<boolean>(
+    () => !checkIsAdminUrl() && checkIsDiscographyUrl()
+  );
+  const [isLatestRoute, setIsLatestRoute] = useState<boolean>(
+    () => !checkIsAdminUrl() && !checkIsDiscographyUrl() && checkIsLatestUrl()
+  );
+  const [isCriticRoute, setIsCriticRoute] = useState<boolean>(
+    () =>
+      !checkIsAdminUrl() &&
+      !checkIsDiscographyUrl() &&
+      !checkIsLatestUrl() &&
+      checkIsCriticUrl()
+  );
+  const [criticPageTab, setCriticPageTab] = useState<CriticTab>(() => getCriticTabFromUrl());
+  const [returnRoute, setReturnRoute] = useState<'home' | 'discography' | 'latest' | 'critic'>(
+    'home'
+  );
 
   const [quickEditArticle, setQuickEditArticle] = useState<CmsArticle | null>(null);
   const [quickSettingsTab, setQuickSettingsTab] = useState<'nav' | 'banner' | 'roles' | null>(
@@ -309,15 +359,15 @@ export default function App() {
     () =>
       mergeSectionEntries(ALL_THINGS_BTS_ITEMS, effectivePublishedArticles, [
         'HOW TO',
-        'BTS ANNIVERSARY',
-        'IN K-POP SCENE',
+        'DICE ANNIVERSARY',
+        'IN T-POP SCENE',
         'THE LETTER',
       ]),
     [effectivePublishedArticles]
   );
 
   const btsSpeeches = useMemo(
-    () => mergeSectionEntries(BTS_SPEECHES, effectivePublishedArticles, ['สุนทรพจน์ BTS']),
+    () => mergeSectionEntries(BTS_SPEECHES, effectivePublishedArticles, ['สุนทรพจน์ DICE']),
     [effectivePublishedArticles]
   );
 
@@ -346,6 +396,34 @@ export default function App() {
     storyArchiveList,
     criticInterviewItems,
     allThingsBtsItems,
+    btsSpeeches,
+  ]);
+
+  const latestFeedItems = useMemo(() => {
+    const merged: EditorialEntry[] = [
+      ...effectivePublishedArticles,
+      ...latestPosts,
+      ...storyCards,
+      ...storyArchiveList,
+      ...criticInterviewItems,
+      ...allThingsBtsItems,
+      ...arirangLyrics,
+      ...btsSpeeches,
+    ];
+    const seen = new Set<string>();
+    return merged.filter((item) => {
+      if (seen.has(item.id)) return false;
+      seen.add(item.id);
+      return true;
+    });
+  }, [
+    effectivePublishedArticles,
+    latestPosts,
+    storyCards,
+    storyArchiveList,
+    criticInterviewItems,
+    allThingsBtsItems,
+    arirangLyrics,
     btsSpeeches,
   ]);
 
@@ -378,26 +456,131 @@ export default function App() {
   useEffect(() => {
     const handlePopState = () => {
       const adminActive = checkIsAdminUrl();
+      const discographyActive = !adminActive && checkIsDiscographyUrl();
+      const latestActive = !adminActive && !discographyActive && checkIsLatestUrl();
+      const criticActive =
+        !adminActive && !discographyActive && !latestActive && checkIsCriticUrl();
       setIsAdminRoute(adminActive);
+      setIsDiscographyRoute(discographyActive);
+      setIsLatestRoute(latestActive);
+      setIsCriticRoute(criticActive);
+      if (criticActive) {
+        setCriticPageTab(getCriticTabFromUrl());
+      }
       setSelectedEntry(adminActive ? null : getArticleFromUrl());
+      const stateReturn = window.history.state?.returnRoute;
+      if (stateReturn === 'discography' || stateReturn === 'latest' || stateReturn === 'critic') {
+        setReturnRoute(stateReturn);
+      } else if (window.history.state?.fromDiscography) {
+        setReturnRoute('discography');
+      } else {
+        setReturnRoute('home');
+      }
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, [getArticleFromUrl]);
 
-  const navigateToArticle = useCallback((entry: EditorialEntry) => {
+  const navigateToArticle = useCallback(
+    (entry: EditorialEntry, options?: { from?: 'home' | 'discography' | 'latest' | 'critic' }) => {
+      const from = options?.from ?? 'home';
+      setArchiveModal(null);
+      setIsAdminRoute(false);
+      setIsDiscographyRoute(false);
+      setIsLatestRoute(false);
+      setIsCriticRoute(false);
+      setReturnRoute(from);
+      setSelectedEntry(entry);
+      const url = new URL(window.location.origin + '/');
+      url.searchParams.set('article', entry.id);
+      window.history.pushState({ articleId: entry.id, returnRoute: from }, '', url.toString());
+    },
+    []
+  );
+
+  const navigateToDiscography = useCallback(() => {
     setArchiveModal(null);
+    const alreadyThere = isDiscographyRoute && !selectedEntry && !isAdminRoute;
     setIsAdminRoute(false);
-    setSelectedEntry(entry);
-    const url = new URL(window.location.origin + '/');
-    url.searchParams.set('article', entry.id);
-    window.history.pushState({ articleId: entry.id }, '', url.toString());
+    setIsLatestRoute(false);
+    setIsCriticRoute(false);
+    setSelectedEntry(null);
+    setReturnRoute('home');
+    setIsDiscographyRoute(true);
+    if (alreadyThere) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    window.history.pushState({ discography: true }, '', '/discography');
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, [isAdminRoute, isDiscographyRoute, selectedEntry]);
+
+  const navigateToLatest = useCallback(() => {
+    setArchiveModal(null);
+    const alreadyThere = isLatestRoute && !selectedEntry && !isAdminRoute;
+    setIsAdminRoute(false);
+    setIsDiscographyRoute(false);
+    setIsCriticRoute(false);
+    setSelectedEntry(null);
+    setReturnRoute('home');
+    setIsLatestRoute(true);
+    if (alreadyThere) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    window.history.pushState({ latest: true }, '', '/the-latest');
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, [isAdminRoute, isLatestRoute, selectedEntry]);
+
+  const navigateToCritic = useCallback(
+    (tab?: CriticTab) => {
+      setArchiveModal(null);
+      const nextTab = tab ?? criticPageTab;
+      const alreadyThere =
+        isCriticRoute && !selectedEntry && !isAdminRoute && nextTab === criticPageTab;
+      setIsAdminRoute(false);
+      setIsDiscographyRoute(false);
+      setIsLatestRoute(false);
+      setSelectedEntry(null);
+      setReturnRoute('home');
+      setCriticPageTab(nextTab);
+      setIsCriticRoute(true);
+      if (alreadyThere) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      const nextUrl =
+        nextTab === 'THE INTERVIEW'
+          ? '/the-critic-and-interview?tab=interview'
+          : '/the-critic-and-interview';
+      window.history.pushState({ critic: true, criticTab: nextTab }, '', nextUrl);
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    },
+    [criticPageTab, isAdminRoute, isCriticRoute, selectedEntry]
+  );
+
+  const handleCriticPageTabChange = useCallback((nextTab: CriticTab) => {
+    setCriticPageTab(nextTab);
+    const nextUrl =
+      nextTab === 'THE INTERVIEW'
+        ? '/the-critic-and-interview?tab=interview'
+        : '/the-critic-and-interview';
+    window.history.replaceState({ critic: true, criticTab: nextTab }, '', nextUrl);
   }, []);
 
   const navigateHome = useCallback(() => {
     setArchiveModal(null);
-    const wasSubView = isAdminRoute || Boolean(selectedEntry);
+    const wasSubView =
+      isAdminRoute ||
+      isDiscographyRoute ||
+      isLatestRoute ||
+      isCriticRoute ||
+      Boolean(selectedEntry);
     setIsAdminRoute(false);
+    setIsDiscographyRoute(false);
+    setIsLatestRoute(false);
+    setIsCriticRoute(false);
+    setReturnRoute('home');
     setSelectedEntry(null);
     if (!wasSubView) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -405,11 +588,15 @@ export default function App() {
     }
     window.history.pushState({}, '', '/');
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-  }, [isAdminRoute, selectedEntry]);
+  }, [isAdminRoute, isCriticRoute, isDiscographyRoute, isLatestRoute, selectedEntry]);
 
   const navigateToAdmin = useCallback(() => {
     setArchiveModal(null);
     setSelectedEntry(null);
+    setIsDiscographyRoute(false);
+    setIsLatestRoute(false);
+    setIsCriticRoute(false);
+    setReturnRoute('home');
     setIsAdminRoute(true);
     window.history.pushState({ admin: true }, '', '/admin');
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
@@ -499,7 +686,7 @@ export default function App() {
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 1.0, ease: [0.12, 1, 0.24, 1] }}
           >
             <AdminPage
               user={user}
@@ -522,21 +709,54 @@ export default function App() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.95, ease: [0.12, 1, 0.24, 1] }}
             className="min-h-screen bg-white text-[#111111] flex flex-col"
           >
+            <DiceBlockCursor
+              routeKey={
+                effectiveSelectedEntry
+                  ? `article-${effectiveSelectedEntry.id}`
+                  : isLatestRoute
+                    ? 'latest'
+                    : isCriticRoute
+                      ? `critic-${criticPageTab}`
+                      : isDiscographyRoute
+                        ? 'discography'
+                        : 'home'
+              }
+            />
             <Header
               onNavigateHome={() => {
                 setArmedId(null);
                 navigateHome();
               }}
+              onNavigateLatest={() => {
+                setArmedId(null);
+                navigateToLatest();
+              }}
+              onNavigateDiscography={() => {
+                setArmedId(null);
+                navigateToDiscography();
+              }}
+              onNavigateCritic={() => {
+                setArmedId(null);
+                navigateToCritic('THE CRITIC');
+              }}
               onOpenArchive={() =>
                 setArchiveModal({
-                  title: 'THE STORY — คลังเรื่องราวทั้งหมด',
+                  title: 'THE LATEST — คลังบทความทั้งหมด',
                   items: allArchiveItems,
                 })
               }
-              isArticleView={Boolean(effectiveSelectedEntry)}
+              isSubView={
+                Boolean(effectiveSelectedEntry) ||
+                isDiscographyRoute ||
+                isLatestRoute ||
+                isCriticRoute
+              }
+              isLatestView={isLatestRoute && !effectiveSelectedEntry}
+              isDiscographyView={isDiscographyRoute && !effectiveSelectedEntry}
+              isCriticView={isCriticRoute && !effectiveSelectedEntry}
               navStoryLabel={effectiveSiteSettings.navStoryLabel}
               socialXUrl={effectiveSiteSettings.socialXUrl}
               socialFacebookUrl={effectiveSiteSettings.socialFacebookUrl}
@@ -557,7 +777,7 @@ export default function App() {
                   initial={{ opacity: 0, y: 18, scale: 0.99 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -14, scale: 0.99 }}
-                  transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+                  transition={{ duration: 1.15, ease: [0.12, 1, 0.24, 1] }}
                   className="flex-1 will-change-transform"
                 >
                   <ArticlePage
@@ -566,8 +786,86 @@ export default function App() {
                     defaultPhotoCredit={effectiveSiteSettings.defaultPhotoCredit}
                     isAdmin={isAdmin}
                     onEditArticle={openArticleQuickEditor}
-                    onBack={navigateHome}
-                    onSelectEntry={navigateToArticle}
+                    onBack={
+                      returnRoute === 'discography'
+                        ? navigateToDiscography
+                        : returnRoute === 'latest'
+                          ? navigateToLatest
+                          : returnRoute === 'critic'
+                            ? () => navigateToCritic()
+                            : navigateHome
+                    }
+                    backLabel={
+                      returnRoute === 'discography'
+                        ? 'กลับไปหน้า DISCOGRAPHY & LYRICS'
+                        : returnRoute === 'latest'
+                          ? 'กลับไปหน้า THE LATEST'
+                          : returnRoute === 'critic'
+                            ? 'กลับไปหน้า THE CRITIC & INTERVIEW'
+                            : 'กลับหน้าหลัก'
+                    }
+                    onSelectEntry={(entry) =>
+                      navigateToArticle(entry, { from: returnRoute })
+                    }
+                  />
+                </motion.main>
+              ) : isLatestRoute ? (
+                <motion.main
+                  key="latest-view"
+                  initial={{ opacity: 0, y: 16 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -12 }}
+                  transition={{ duration: 1.05, ease: [0.12, 1, 0.24, 1] }}
+                  className="flex-1 will-change-transform"
+                >
+                  <LatestPage
+                    items={latestFeedItems}
+                    onSelectEntry={(entry) =>
+                      navigateToArticle(entry, { from: 'latest' })
+                    }
+                    editMode={liveEditActive}
+                    onEditArticle={openArticleQuickEditor}
+                    onAddArticle={() => openNewArticleDrawer('THE LATEST')}
+                  />
+                </motion.main>
+              ) : isCriticRoute ? (
+                <motion.main
+                  key="critic-view"
+                  initial={{ opacity: 0, y: 16 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -12 }}
+                  transition={{ duration: 1.05, ease: [0.12, 1, 0.24, 1] }}
+                  className="flex-1 will-change-transform"
+                >
+                  <CriticInterviewPage
+                    items={criticInterviewItems}
+                    activeTab={criticPageTab}
+                    onTabChange={handleCriticPageTabChange}
+                    onSelectEntry={(entry) =>
+                      navigateToArticle(entry, { from: 'critic' })
+                    }
+                    editMode={liveEditActive}
+                    onEditArticle={openArticleQuickEditor}
+                    onAddArticle={(category) => openNewArticleDrawer(category)}
+                  />
+                </motion.main>
+              ) : isDiscographyRoute ? (
+                <motion.main
+                  key="discography-view"
+                  initial={{ opacity: 0, y: 16 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -12 }}
+                  transition={{ duration: 1.05, ease: [0.12, 1, 0.24, 1] }}
+                  className="flex-1 will-change-transform"
+                >
+                  <DiscographyPage
+                    items={arirangLyrics}
+                    onSelectEntry={(entry) =>
+                      navigateToArticle(entry, { from: 'discography' })
+                    }
+                    editMode={liveEditActive}
+                    onEditArticle={openArticleQuickEditor}
+                    onAddTrack={() => openNewArticleDrawer('LYRICS')}
                   />
                 </motion.main>
               ) : (
@@ -575,11 +873,11 @@ export default function App() {
                   key="home-story-view"
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
-                  exit={{ opacity: 0, y: -12 }}
-                  transition={{ duration: 0.5, ease: [0.19, 1, 0.22, 1] }}
-                  className="flex-1 pt-24 sm:pt-28 will-change-transform"
+                  exit={{ opacity: 0, y: -14 }}
+                  transition={{ duration: 1.15, ease: [0.12, 1, 0.24, 1] }}
+                  className="flex-1 pt-[78px] sm:pt-[88px] lg:pt-[94px] will-change-transform"
                 >
-                  {/* SECTION 1: THE LATEST EDITORIAL HERO + 2x2 GRID */}
+                  {/* SECTION 1: FULL-WIDTH EDITORIAL HERO + 2x2 GRID (NO HEADING) */}
                   {liveEditActive && (
                     <AdminSectionBar
                       label="THE LATEST"
@@ -596,43 +894,14 @@ export default function App() {
                     <section
                       id="latest"
                       aria-label={effectiveSiteSettings.latestHeading}
-                      className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-12 pb-14 sm:pb-20"
+                      className="w-full px-3 sm:px-5 lg:px-6 xl:px-7 pb-16 sm:pb-22"
                     >
-                      <motion.div
-                        initial={{ opacity: 0, y: 18 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.78, ease: [0.19, 1, 0.22, 1] }}
-                        className="flex items-center justify-between gap-4 mb-7"
-                      >
-                        <InlineTextEditor
-                          as="h2"
-                          value={effectiveSiteSettings.latestHeading}
-                          editMode={liveEditActive}
-                          maxLength={80}
-                          onSave={(val) => saveInlineSetting({ latestHeading: val })}
-                          className="text-2xl sm:text-[30px] font-bold tracking-tight text-[#111111]"
-                        />
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setArchiveModal({
-                              title: `${effectiveSiteSettings.latestHeading} — อัปเดตล่าสุด`,
-                              items: latestPosts,
-                            })
-                          }
-                          className="group inline-flex items-center gap-2 px-4 py-2 rounded-full border border-neutral-200/90 bg-white text-xs font-medium text-[#111111] hover:bg-[#111111] hover:text-white hover:border-[#111111] active:scale-[0.97] transition-all duration-200 cursor-pointer whitespace-nowrap shrink-0"
-                        >
-                          <span>ดูทั้งหมด</span>
-                          <CurvedArrow className="w-3.5 h-3.5" />
-                        </button>
-                      </motion.div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-8 items-stretch">
-                {/* Left Tall Featured Card */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 xl:gap-6 items-stretch">
+                {/* Left Tall Featured Card (Top-Left Headline + Author Lockup) */}
                 <motion.article
-                  initial={{ opacity: 0, y: 28, scale: 0.985 }}
+                  initial={{ opacity: 0, y: 26, scale: 0.992 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
-                  transition={{ duration: 0.9, delay: 0.1, ease: [0.19, 1, 0.22, 1] }}
+                  transition={{ duration: 2.0, delay: 0.1, ease: [0.12, 1, 0.24, 1] }}
                   data-blog-card-id={latestLead.id}
                   data-armed={armedId === latestLead.id ? 'true' : 'false'}
                   onPointerDown={handlePointerDown}
@@ -646,9 +915,9 @@ export default function App() {
                   tabIndex={0}
                   role="button"
                   onClick={() => handleActivate(latestLead)}
-                  className="lg:col-span-6 group relative min-h-[460px] lg:min-h-[600px] rounded-[32px] overflow-hidden bg-[#171226] ring-1 ring-black/[0.06] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
+                  className="lg:col-span-6 group relative min-h-[540px] sm:min-h-[680px] lg:min-h-[calc(100svh-104px)] xl:min-h-[780px] rounded-[28px] overflow-hidden isolate bg-[#171226] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
                 >
-                  <div className="absolute inset-0 transition-transform duration-900 ease-[cubic-bezier(0.19,1,0.22,1)] group-hover:scale-[1.03] group-data-[armed=true]:scale-[1.03]">
+                  <div className="absolute inset-0 will-change-transform transition-transform duration-[2200ms] ease-[cubic-bezier(0.12,1,0.24,1)] group-hover:scale-[1.12] group-data-[armed=true]:scale-[1.12]">
                     <EditorialArtwork
                       image={latestLead.image}
                       alt={latestLead.title}
@@ -657,39 +926,49 @@ export default function App() {
                   </div>
                   <div
                     aria-hidden="true"
-                    className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-black/20"
+                    className="absolute inset-0 bg-gradient-to-b from-black/62 via-black/22 to-black/10"
                   />
-                  <div className="relative z-10 h-full flex flex-col justify-end p-7 sm:p-9 space-y-3.5">
+                  <div className="relative z-10 h-full flex flex-col justify-start p-7 sm:p-10 lg:p-12 xl:p-14">
                     {liveEditActive && (
                       <div className="absolute top-5 right-5 z-20">
                         <AdminCardOverlay onEdit={() => openArticleQuickEditor(latestLead)} />
                       </div>
                     )}
-                    <div className="flex items-center gap-2 text-[11px] font-medium tracking-[0.14em] uppercase text-white/80">
-                      <span>{latestLead.category}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="tabular-nums normal-case tracking-normal">{latestLead.date}</span>
-                    </div>
-                    <h1 className="text-xl sm:text-[29px] font-bold text-white leading-[1.38] text-balance max-w-lg">
-                      <span className="cc-underline-link">{latestLead.title}</span>
+                    <h1 className="text-2xl sm:text-3xl lg:text-[clamp(2.35rem,3.2vw,3.45rem)] font-bold text-white leading-[1.3] max-w-[18ch] text-balance drop-shadow-[0_2px_14px_rgba(0,0,0,0.28)]">
+                      <SequentialUnderlineText text={latestLead.title} thickness="thick" />
                     </h1>
-                    <div className="text-xs text-white/80 font-medium">
-                      โดย {latestLead.author}
+                    <div className="mt-6 sm:mt-7 flex items-center gap-3">
+                      <span
+                        aria-hidden="true"
+                        className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-gradient-to-br from-[#60A5FA] via-[#8B5CF6] to-[#C084FC] inline-flex items-center justify-center shrink-0 shadow-sm"
+                      >
+                        <svg viewBox="0 0 24 24" className="w-4 h-4 text-white" fill="currentColor">
+                          <path d="M12 2L14.2 9.2L21.5 11.5L14.2 13.8L12 21L9.8 13.8L2.5 11.5L9.8 9.2L12 2Z" />
+                        </svg>
+                      </span>
+                      <div className="flex flex-col leading-tight">
+                        <span className="text-xs font-bold uppercase tracking-wide text-white">
+                          {latestLead.author}
+                        </span>
+                        <span className="text-[11px] text-white/85 tabular-nums mt-0.5">
+                          {latestLead.date}
+                        </span>
+                      </div>
                     </div>
                   </div>
                 </motion.article>
 
                 {/* Right 2x2 Editorial Grid */}
-                <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-8 content-between">
+                <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-x-4 lg:gap-x-5 gap-y-8 lg:gap-y-10 content-between">
                   {latestSecondary.map((post, idx) => (
                     <motion.article
                       key={post.id}
-                      initial={{ opacity: 0, y: 24, scale: 0.985 }}
+                      initial={{ opacity: 0, y: 24, scale: 0.992 }}
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       transition={{
-                        duration: 0.85,
-                        delay: 0.22 + idx * 0.11,
-                        ease: [0.19, 1, 0.22, 1],
+                        duration: 1.9,
+                        delay: 0.24 + idx * 0.18,
+                        ease: [0.12, 1, 0.24, 1],
                       }}
                       data-blog-card-id={post.id}
                       data-armed={armedId === post.id ? 'true' : 'false'}
@@ -704,28 +983,28 @@ export default function App() {
                       tabIndex={0}
                       role="button"
                       onClick={() => handleActivate(post)}
-                      className="group relative flex flex-col cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] rounded-[26px]"
+                      className="group relative flex flex-col cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:ring-offset-4 rounded-[24px]"
                     >
-                      <div className="relative aspect-[4/3] w-full rounded-[26px] overflow-hidden bg-neutral-100 ring-1 ring-black/[0.05] mb-3.5">
+                      <div className="relative aspect-[4/3.1] w-full rounded-[24px] overflow-hidden isolate bg-neutral-100">
                         {liveEditActive && (
-                          <div className="absolute top-3 right-3 z-20">
+                          <div className="absolute top-3.5 right-3.5 z-20">
                             <AdminCardOverlay compact onEdit={() => openArticleQuickEditor(post)} />
                           </div>
                         )}
-                        <div className="w-full h-full transition-transform duration-700 ease-[cubic-bezier(0.19,1,0.22,1)] group-hover:scale-[1.04] group-data-[armed=true]:scale-[1.04]">
+                        <div className="w-full h-full will-change-transform transition-transform duration-[2200ms] ease-[cubic-bezier(0.12,1,0.24,1)] group-hover:scale-[1.12] group-data-[armed=true]:scale-[1.12]">
                           <EditorialArtwork image={post.image} alt={post.title} />
                         </div>
                       </div>
-                      <div className="space-y-2 flex-1 flex flex-col justify-between px-1">
-                        <h3 className="text-[15.5px] font-semibold text-[#111111] group-hover:text-[#7C3AED] group-data-[armed=true]:text-[#7C3AED] transition-colors leading-[1.48]">
-                          <span className="cc-underline-link">{post.title}</span>
-                        </h3>
-                        <div className="flex items-center gap-2 text-xs text-neutral-500 pt-0.5">
-                          <span>{post.author}</span>
-                          <span aria-hidden="true">·</span>
-                          <span className="tabular-nums">{post.date}</span>
-                        </div>
-                      </div>
+                      <h3 className="mt-4 sm:mt-4.5 text-[17px] sm:text-[19px] lg:text-[20.5px] xl:text-[22px] font-bold text-[#111111] group-hover:text-[#7C3AED] group-data-[armed=true]:text-[#7C3AED] transition-colors duration-700 leading-[1.4]">
+                        <SequentialUnderlineText text={post.title} />
+                      </h3>
+                      <span className="mt-2.5 inline-flex items-center gap-1.5 text-[13px] font-medium text-[#111111]/85 group-hover:text-[#7C3AED] group-data-[armed=true]:text-[#7C3AED] transition-colors duration-700 w-fit">
+                        <span>Read More</span>
+                        <ArrowRight
+                          className="w-3.5 h-3.5 transition-transform duration-700 ease-[cubic-bezier(0.12,1,0.24,1)] group-hover:translate-x-1 group-data-[armed=true]:translate-x-1"
+                          aria-hidden="true"
+                        />
+                      </span>
                     </motion.article>
                   ))}
                 </div>
@@ -733,7 +1012,7 @@ export default function App() {
               </section>
             )}
 
-            {/* SECTION 2: BTS’ ‘ARIRANG’ LYRICS HORIZONTAL CAROUSEL */}
+            {/* SECTION 2: DICE DISCOGRAPHY & LYRICS HORIZONTAL CAROUSEL */}
             {liveEditActive && (
               <AdminSectionBar
                 label="LYRICS CAROUSEL"
@@ -750,14 +1029,14 @@ export default function App() {
               <section
                 id="lyrics"
                 aria-label={effectiveSiteSettings.lyricsHeading}
-                className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-12 py-12 sm:py-16 border-t border-neutral-200/75"
+                className="w-full px-3 sm:px-5 lg:px-6 xl:px-7 py-14 sm:py-18 border-t border-neutral-200/75"
               >
                 <motion.div
-                  initial={{ opacity: 0, y: 18 }}
+                  initial={{ opacity: 0, y: 20 }}
                   whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.15 }}
-                  transition={{ duration: 0.78, ease: [0.19, 1, 0.22, 1] }}
-                  className="flex items-center justify-between gap-4 mb-7"
+                  viewport={{ once: true, amount: 0.08 }}
+                  transition={{ duration: 1.7, ease: [0.12, 1, 0.24, 1] }}
+                  className="flex items-center justify-between gap-4 mb-8"
                 >
                   <InlineTextEditor
                     as="h2"
@@ -765,15 +1044,15 @@ export default function App() {
                     editMode={liveEditActive}
                     maxLength={100}
                     onSave={(val) => saveInlineSetting({ lyricsHeading: val })}
-                    className="text-2xl sm:text-[32px] font-bold tracking-tight text-[#111111]"
+                    className="text-2xl sm:text-[34px] font-bold tracking-tight text-[#111111]"
                   />
-                  <div className="flex items-center gap-2.5 shrink-0">
+                  <div className="flex items-center gap-2 shrink-0">
                     <div className="hidden sm:flex items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => scrollCarousel('left')}
                         aria-label="เลื่อนซ้าย"
-                        className="w-10 h-10 rounded-full border border-neutral-200/90 bg-white hover:border-[#111111] hover:bg-[#111111] text-neutral-700 hover:text-white active:scale-[0.95] inline-flex items-center justify-center transition-all duration-200 cursor-pointer"
+                        className="w-10 h-10 rounded-[10px] border border-neutral-200/90 bg-white hover:border-[#111111] hover:bg-[#111111] text-neutral-700 hover:text-white active:scale-[0.95] inline-flex items-center justify-center transition-all duration-500 cursor-pointer"
                       >
                         <ChevronLeft className="w-4 h-4" />
                       </button>
@@ -781,20 +1060,15 @@ export default function App() {
                         type="button"
                         onClick={() => scrollCarousel('right')}
                         aria-label="เลื่อนขวา"
-                        className="w-10 h-10 rounded-full border border-neutral-200/90 bg-white hover:border-[#111111] hover:bg-[#111111] text-neutral-700 hover:text-white active:scale-[0.95] inline-flex items-center justify-center transition-all duration-200 cursor-pointer"
+                        className="w-10 h-10 rounded-[10px] border border-neutral-200/90 bg-white hover:border-[#111111] hover:bg-[#111111] text-neutral-700 hover:text-white active:scale-[0.95] inline-flex items-center justify-center transition-all duration-500 cursor-pointer"
                       >
                         <ChevronRight className="w-4 h-4" />
                       </button>
                     </div>
                     <button
                       type="button"
-                      onClick={() =>
-                        setArchiveModal({
-                          title: `${effectiveSiteSettings.lyricsHeading} — คำแปลเนื้อเพลงทั้งหมด`,
-                          items: arirangLyrics,
-                        })
-                      }
-                      className="group inline-flex items-center gap-2 px-4 py-2 rounded-full border border-neutral-200/90 bg-white text-xs font-medium text-[#111111] hover:bg-[#111111] hover:text-white hover:border-[#111111] active:scale-[0.97] transition-all duration-200 cursor-pointer whitespace-nowrap"
+                      onClick={navigateToDiscography}
+                      className="group inline-flex items-center gap-2 px-4 py-2 rounded-[10px] border border-neutral-200/90 bg-white text-xs font-medium text-[#111111] hover:bg-[#111111] hover:text-white hover:border-[#111111] active:scale-[0.97] transition-all duration-500 cursor-pointer whitespace-nowrap"
                     >
                       <span>ดูทั้งหมด</span>
                       <CurvedArrow className="w-3.5 h-3.5" />
@@ -804,18 +1078,23 @@ export default function App() {
 
                 <div
                   ref={arirangCarouselRef}
-                  className="flex gap-6 overflow-x-auto no-scrollbar snap-x snap-mandatory pb-3"
+                  onScroll={(e) => {
+                    if (e.currentTarget.scrollTop !== 0) {
+                      e.currentTarget.scrollTop = 0;
+                    }
+                  }}
+                  className="flex gap-4 lg:gap-5 items-stretch overflow-x-auto overflow-y-hidden overscroll-x-contain no-scrollbar snap-x snap-mandatory py-1"
                 >
                   {arirangLyrics.map((track, idx) => (
                     <motion.article
                       key={track.id}
-                      initial={{ opacity: 0, y: 26, scale: 0.985 }}
-                      whileInView={{ opacity: 1, y: 0, scale: 1 }}
-                      viewport={{ once: true, amount: 0.05 }}
+                      initial={{ opacity: 0, scale: 0.985 }}
+                      whileInView={{ opacity: 1, scale: 1 }}
+                      viewport={{ once: true, amount: 0.01 }}
                       transition={{
-                        duration: 0.82,
-                        delay: Math.min(idx * 0.1, 0.45),
-                        ease: [0.19, 1, 0.22, 1],
+                        duration: 1.9,
+                        delay: Math.min(idx * 0.16, 0.72),
+                        ease: [0.12, 1, 0.24, 1],
                       }}
                       data-blog-card-id={track.id}
                       data-armed={armedId === track.id ? 'true' : 'false'}
@@ -830,9 +1109,9 @@ export default function App() {
                       tabIndex={0}
                       role="button"
                       onClick={() => handleActivate(track)}
-                      className="group relative w-[280px] sm:w-[328px] lg:w-[344px] aspect-[3/3.9] shrink-0 snap-start rounded-[28px] overflow-hidden bg-[#18181B] ring-1 ring-black/[0.06] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
+                      className="group relative w-[84vw] sm:w-[410px] lg:w-[calc((100%-36px)/2.95)] xl:w-[calc((100%-54px)/3.2)] min-w-[320px] max-w-[560px] aspect-[3/4.15] shrink-0 snap-start rounded-[28px] overflow-hidden isolate bg-[#18181B] ring-1 ring-black/[0.06] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
                     >
-                      <div className="absolute inset-0 transition-transform duration-700 ease-[cubic-bezier(0.19,1,0.22,1)] group-hover:scale-[1.04] group-data-[armed=true]:scale-[1.04]">
+                      <div className="absolute inset-0 will-change-transform transition-transform duration-[2200ms] ease-[cubic-bezier(0.12,1,0.24,1)] group-hover:scale-[1.12] group-data-[armed=true]:scale-[1.12]">
                         <EditorialArtwork
                           image={track.image}
                           alt={track.title}
@@ -843,19 +1122,19 @@ export default function App() {
                         aria-hidden="true"
                         className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-transparent"
                       />
-                      <div className="relative z-10 h-full flex flex-col justify-end p-6 space-y-2">
+                      <div className="relative z-10 h-full flex flex-col justify-end p-7 sm:p-8 lg:p-9 space-y-2.5">
                         {liveEditActive && (
-                          <div className="absolute top-3.5 right-3.5 z-20">
+                          <div className="absolute top-4 right-4 z-20">
                             <AdminCardOverlay compact onEdit={() => openArticleQuickEditor(track)} />
                           </div>
                         )}
                         <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-white/75">
                           {track.category}
                         </span>
-                        <h3 className="text-base sm:text-[18px] font-bold text-white leading-[1.42]">
-                          <span className="cc-underline-link">{track.title}</span>
+                        <h3 className="text-lg sm:text-[22px] lg:text-[24px] font-bold text-white leading-[1.38]">
+                          <SequentialUnderlineText text={track.title} />
                         </h3>
-                        <div className="text-[11px] text-white/75 tabular-nums pt-0.5">
+                        <div className="text-xs text-white/75 tabular-nums pt-0.5">
                           {track.date}
                         </div>
                       </div>
@@ -886,15 +1165,15 @@ export default function App() {
                 bottomText="ALWAYS FOR DICE"
                 bottomRightPrefix={effectiveSiteSettings.marqueeBottomRightPrefix}
               >
-              <div className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-12">
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+              <div className="w-full px-3 sm:px-5 lg:px-6 xl:px-7">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 xl:gap-9 items-start">
                   {/* Left Column: Large Featured Photo overlapping Marquee + 2 cards underneath */}
-                  <div className="lg:col-span-6 space-y-5">
+                  <div className="lg:col-span-6 space-y-4 lg:space-y-5">
                     <motion.article
-                      initial={{ opacity: 0, y: 28, scale: 0.985 }}
+                      initial={{ opacity: 0, y: 28, scale: 0.992 }}
                       whileInView={{ opacity: 1, y: 0, scale: 1 }}
-                      viewport={{ once: true, amount: 0.06 }}
-                      transition={{ duration: 0.9, ease: [0.19, 1, 0.22, 1] }}
+                      viewport={{ once: true, amount: 0.02 }}
+                      transition={{ duration: 2.0, ease: [0.12, 1, 0.24, 1] }}
                       data-blog-card-id={leadStory.id}
                       data-armed={armedId === leadStory.id ? 'true' : 'false'}
                       onPointerDown={handlePointerDown}
@@ -908,23 +1187,23 @@ export default function App() {
                       tabIndex={0}
                       role="button"
                       onClick={() => handleActivate(leadStory)}
-                      className="group relative aspect-[4/4.25] rounded-[32px] overflow-hidden bg-[#171226] ring-1 ring-black/[0.06] shadow-[0_18px_48px_rgba(17,17,17,0.1)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
+                      className="group relative aspect-[4/4.6] rounded-[28px] overflow-hidden isolate bg-[#171226] ring-1 ring-black/[0.06] shadow-[0_18px_48px_rgba(17,17,17,0.08)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
                     >
-                      <div className="absolute inset-0 transition-transform duration-900 ease-[cubic-bezier(0.19,1,0.22,1)] group-hover:scale-[1.03] group-data-[armed=true]:scale-[1.03]">
+                      <div className="absolute inset-0 will-change-transform transition-transform duration-[2200ms] ease-[cubic-bezier(0.12,1,0.24,1)] group-hover:scale-[1.12] group-data-[armed=true]:scale-[1.12]">
                         <EditorialArtwork image={leadStory.image} alt={leadStory.title} darkSurface />
                       </div>
                       <div
                         aria-hidden="true"
                         className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent"
                       />
-                      <div className="relative z-10 h-full flex flex-col justify-end p-7 sm:p-9 space-y-3">
+                      <div className="relative z-10 h-full flex flex-col justify-end p-7 sm:p-10 space-y-3">
                         {liveEditActive && (
                           <div className="absolute top-5 right-5 z-20">
                             <AdminCardOverlay onEdit={() => openArticleQuickEditor(leadStory)} />
                           </div>
                         )}
-                        <h2 className="text-xl sm:text-[26px] font-semibold text-white leading-[1.42] text-balance">
-                          <span className="cc-underline-link">{leadStory.title}</span>
+                        <h2 className="text-2xl sm:text-[30px] lg:text-[34px] font-semibold text-white leading-[1.38] text-balance">
+                          <SequentialUnderlineText text={leadStory.title} thickness="thick" />
                         </h2>
                         <div className="flex items-center gap-2 text-xs text-white/80">
                           <span>{leadStory.author}</span>
@@ -934,17 +1213,17 @@ export default function App() {
                       </div>
                     </motion.article>
 
-                    <div className="grid grid-cols-2 gap-5">
+                    <div className="grid grid-cols-2 gap-4 lg:gap-5">
                       {secondaryStories.map((story, idx) => (
                         <motion.article
                           key={story.id}
-                          initial={{ opacity: 0, y: 24, scale: 0.985 }}
+                          initial={{ opacity: 0, y: 26, scale: 0.992 }}
                           whileInView={{ opacity: 1, y: 0, scale: 1 }}
-                          viewport={{ once: true, amount: 0.06 }}
+                          viewport={{ once: true, amount: 0.02 }}
                           transition={{
-                            duration: 0.85,
-                            delay: 0.14 + idx * 0.12,
-                            ease: [0.19, 1, 0.22, 1],
+                            duration: 1.9,
+                            delay: 0.18 + idx * 0.18,
+                            ease: [0.12, 1, 0.24, 1],
                           }}
                           data-blog-card-id={story.id}
                           data-armed={armedId === story.id ? 'true' : 'false'}
@@ -959,9 +1238,9 @@ export default function App() {
                           tabIndex={0}
                           role="button"
                           onClick={() => handleActivate(story)}
-                          className="group relative aspect-[4/3.5] rounded-[26px] overflow-hidden bg-[#18181B] ring-1 ring-black/[0.05] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
+                          className="group relative aspect-[4/3.9] rounded-[24px] overflow-hidden isolate bg-[#18181B] ring-1 ring-black/[0.05] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
                         >
-                          <div className="absolute inset-0 transition-transform duration-700 ease-[cubic-bezier(0.19,1,0.22,1)] group-hover:scale-[1.04] group-data-[armed=true]:scale-[1.04]">
+                          <div className="absolute inset-0 will-change-transform transition-transform duration-[2200ms] ease-[cubic-bezier(0.12,1,0.24,1)] group-hover:scale-[1.12] group-data-[armed=true]:scale-[1.12]">
                             <EditorialArtwork
                               image={story.image}
                               alt={story.title}
@@ -972,16 +1251,16 @@ export default function App() {
                             aria-hidden="true"
                             className="absolute inset-0 bg-gradient-to-t from-black/88 via-black/30 to-transparent"
                           />
-                          <div className="relative z-10 h-full flex flex-col justify-end p-5 space-y-1.5">
+                          <div className="relative z-10 h-full flex flex-col justify-end p-5 sm:p-6 space-y-2">
                             {liveEditActive && (
-                              <div className="absolute top-3 right-3 z-20">
+                              <div className="absolute top-3.5 right-3.5 z-20">
                                 <AdminCardOverlay compact onEdit={() => openArticleQuickEditor(story)} />
                               </div>
                             )}
-                            <h3 className="text-xs sm:text-[14px] font-semibold text-white leading-[1.45]">
-                              <span className="cc-underline-link">{story.title}</span>
+                            <h3 className="text-sm sm:text-[16.5px] lg:text-[18px] font-semibold text-white leading-[1.42]">
+                              <SequentialUnderlineText text={story.title} />
                             </h3>
-                            <div className="text-[11px] text-white/75">{story.author}</div>
+                            <div className="text-xs text-white/75">{story.author}</div>
                           </div>
                         </motion.article>
                       ))}
@@ -989,20 +1268,20 @@ export default function App() {
                   </div>
 
                   {/* Right Column: Clean White Editorial List with Large Right Thumbnails */}
-                  <div className="lg:col-span-6 lg:pt-12">
+                  <div className="lg:col-span-6 lg:pt-24">
                     <div className="divide-y divide-neutral-200/90 border-b border-neutral-200/90">
                       {storyArchiveList.map((item, idx) => (
                         <motion.div
                           key={item.id}
                           role="button"
                           tabIndex={0}
-                          initial={{ opacity: 0, y: 20 }}
+                          initial={{ opacity: 0, y: 22 }}
                           whileInView={{ opacity: 1, y: 0 }}
-                          viewport={{ once: true, amount: 0.05 }}
+                          viewport={{ once: true, amount: 0.02 }}
                           transition={{
-                            duration: 0.72,
-                            delay: 0.06 + idx * 0.08,
-                            ease: [0.19, 1, 0.22, 1],
+                            duration: 1.8,
+                            delay: 0.1 + idx * 0.14,
+                            ease: [0.12, 1, 0.24, 1],
                           }}
                           data-blog-card-id={item.id}
                           data-armed={armedId === item.id ? 'true' : 'false'}
@@ -1015,11 +1294,11 @@ export default function App() {
                             }
                           }}
                           onClick={() => handleActivate(item)}
-                          className="w-full text-left py-5 group flex items-center justify-between gap-5 cursor-pointer"
+                          className="w-full text-left py-6 sm:py-7 group flex items-center justify-between gap-5 sm:gap-6 cursor-pointer"
                         >
-                          <div className="space-y-2 flex-1">
-                            <h3 className="text-sm sm:text-[15.5px] font-medium text-[#111111] group-hover:text-[#7C3AED] group-data-[armed=true]:text-[#7C3AED] transition-colors leading-[1.52]">
-                              <span className="cc-underline-link">{item.title}</span>
+                          <div className="space-y-2.5 flex-1">
+                            <h3 className="text-base sm:text-[18px] lg:text-[19.5px] font-medium text-[#111111] group-hover:text-[#7C3AED] group-data-[armed=true]:text-[#7C3AED] transition-colors duration-700 leading-[1.48]">
+                              <SequentialUnderlineText text={item.title} />
                             </h3>
                             <div className="flex items-center gap-2 text-xs text-neutral-500">
                               <span>{item.author}</span>
@@ -1028,13 +1307,13 @@ export default function App() {
                             </div>
                           </div>
 
-                          <div className="relative w-32 sm:w-44 aspect-[4/3] rounded-[20px] overflow-hidden bg-neutral-100 ring-1 ring-black/[0.05] shrink-0">
+                          <div className="relative w-40 sm:w-56 lg:w-64 xl:w-72 aspect-[4/3] rounded-[18px] overflow-hidden isolate bg-neutral-100 ring-1 ring-black/[0.05] shrink-0">
                             {liveEditActive && (
-                              <div className="absolute top-2 right-2 z-20">
+                              <div className="absolute top-2.5 right-2.5 z-20">
                                 <AdminCardOverlay compact onEdit={() => openArticleQuickEditor(item)} />
                               </div>
                             )}
-                            <div className="w-full h-full transition-transform duration-700 ease-[cubic-bezier(0.19,1,0.22,1)] group-hover:scale-[1.04] group-data-[armed=true]:scale-[1.04]">
+                            <div className="w-full h-full will-change-transform transition-transform duration-[2200ms] ease-[cubic-bezier(0.12,1,0.24,1)] group-hover:scale-[1.12] group-data-[armed=true]:scale-[1.12]">
                               <EditorialArtwork
                                 image={item.image}
                                 alt={item.title}
@@ -1045,16 +1324,11 @@ export default function App() {
                       ))}
                     </div>
 
-                    <div className="pt-7 flex items-center justify-between">
+                    <div className="pt-8 flex items-center justify-between">
                       <button
                         type="button"
-                        onClick={() =>
-                          setArchiveModal({
-                            title: 'THE STORY — Written by ARMY',
-                            items: [...storyCards, ...storyArchiveList],
-                          })
-                        }
-                        className="group inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-neutral-200/90 bg-white text-xs font-medium text-[#111111] hover:bg-[#111111] hover:text-white hover:border-[#111111] active:scale-[0.97] transition-all duration-200 cursor-pointer"
+                        onClick={navigateToLatest}
+                        className="group inline-flex items-center gap-2 px-5 py-2.5 rounded-[10px] border border-neutral-200/90 bg-white text-xs font-medium text-[#111111] hover:bg-[#111111] hover:text-white hover:border-[#111111] active:scale-[0.97] transition-all duration-500 cursor-pointer"
                       >
                         <span>อ่านเรื่องราวทั้งหมด</span>
                         <CurvedArrow className="w-3.5 h-3.5" />
@@ -1083,14 +1357,14 @@ export default function App() {
               <section
                 id="critic"
                 aria-label={effectiveSiteSettings.criticHeading}
-                className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-12 py-12 sm:py-16 border-t border-neutral-200/75"
+                className="w-full px-3 sm:px-5 lg:px-6 xl:px-7 py-14 sm:py-18 border-t border-neutral-200/75"
               >
                 <motion.div
-                  initial={{ opacity: 0, y: 18 }}
+                  initial={{ opacity: 0, y: 20 }}
                   whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.15 }}
-                  transition={{ duration: 0.78, ease: [0.19, 1, 0.22, 1] }}
-                  className="flex items-center justify-between gap-4 mb-7"
+                  viewport={{ once: true, amount: 0.08 }}
+                  transition={{ duration: 1.7, ease: [0.12, 1, 0.24, 1] }}
+                  className="flex items-center justify-between gap-4 mb-8"
                 >
                   <InlineTextEditor
                     as="h2"
@@ -1098,28 +1372,23 @@ export default function App() {
                     editMode={liveEditActive}
                     maxLength={80}
                     onSave={(val) => saveInlineSetting({ criticHeading: val })}
-                    className="text-2xl sm:text-[32px] font-bold tracking-tight text-[#111111]"
+                    className="text-2xl sm:text-[34px] font-bold tracking-tight text-[#111111]"
                   />
                   <button
                     type="button"
-                    onClick={() =>
-                      setArchiveModal({
-                        title: `${effectiveSiteSettings.criticHeading} — บทวิจารณ์และบทสัมภาษณ์`,
-                        items: criticInterviewItems,
-                      })
-                    }
-                    className="group inline-flex items-center gap-2 px-4 py-2 rounded-full border border-neutral-200/90 bg-white text-xs font-medium text-[#111111] hover:bg-[#111111] hover:text-white hover:border-[#111111] active:scale-[0.97] transition-all duration-200 cursor-pointer whitespace-nowrap"
+                    onClick={() => navigateToCritic(criticTab)}
+                    className="group inline-flex items-center gap-2 px-4 py-2 rounded-[10px] border border-neutral-200/90 bg-white text-xs font-medium text-[#111111] hover:bg-[#111111] hover:text-white hover:border-[#111111] active:scale-[0.97] transition-all duration-500 cursor-pointer whitespace-nowrap"
                   >
                     <span>ดูทั้งหมด</span>
                     <CurvedArrow className="w-3.5 h-3.5" />
                   </button>
                 </motion.div>
 
-              {/* Centered Tactile Rounded Filter Tabs */}
+              {/* Centered Filter Tabs */}
               <div
                 role="tablist"
                 aria-label="Filter Critic & Interview"
-                className="flex items-center justify-center gap-2.5 mb-10"
+                className="flex items-center justify-center gap-2 mb-10"
               >
                 {(['THE CRITIC', 'THE INTERVIEW'] as const).map((tab) => {
                   const active = criticTab === tab;
@@ -1130,7 +1399,7 @@ export default function App() {
                       role="tab"
                       aria-selected={active}
                       onClick={() => setCriticTab(tab)}
-                      className={`px-5 py-2.5 rounded-full text-xs tracking-wide uppercase whitespace-nowrap shrink-0 active:scale-[0.97] transition-all duration-200 cursor-pointer ${
+                      className={`px-5 py-2.5 rounded-[10px] text-xs tracking-wide uppercase whitespace-nowrap shrink-0 active:scale-[0.97] transition-all duration-500 cursor-pointer ${
                         active
                           ? 'bg-[#111111] text-white font-semibold shadow-sm'
                           : 'bg-neutral-100/85 text-neutral-600 font-medium hover:bg-neutral-200/80 hover:text-[#111111]'
@@ -1145,19 +1414,19 @@ export default function App() {
               <AnimatePresence mode="wait">
                 <motion.div
                   key={criticTab}
-                  initial={{ opacity: 0, y: 14 }}
+                  initial={{ opacity: 0, y: 16 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -10 }}
-                  transition={{ duration: 0.45, ease: [0.19, 1, 0.22, 1] }}
+                  exit={{ opacity: 0, y: -12 }}
+                  transition={{ duration: 1.05, ease: [0.12, 1, 0.24, 1] }}
                 >
               {/* Top 3-Column Feature Showcase */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-stretch">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-stretch">
                 {/* Left Side Card */}
                 <motion.article
-                  initial={{ opacity: 0, y: 24, scale: 0.985 }}
+                  initial={{ opacity: 0, y: 26, scale: 0.992 }}
                   whileInView={{ opacity: 1, y: 0, scale: 1 }}
-                  viewport={{ once: true, amount: 0.05 }}
-                  transition={{ duration: 0.82, delay: 0.06, ease: [0.19, 1, 0.22, 1] }}
+                  viewport={{ once: true, amount: 0.02 }}
+                  transition={{ duration: 1.85, delay: 0.08, ease: [0.12, 1, 0.24, 1] }}
                   data-blog-card-id={criticDisplay.left.id}
                   data-armed={armedId === criticDisplay.left.id ? 'true' : 'false'}
                   onPointerDown={handlePointerDown}
@@ -1171,15 +1440,15 @@ export default function App() {
                   tabIndex={0}
                   role="button"
                   onClick={() => handleActivate(criticDisplay.left)}
-                  className="lg:col-span-3 group flex flex-col cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] rounded-[26px]"
+                  className="lg:col-span-3 group flex flex-col cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] rounded-[24px]"
                 >
-                  <div className="relative aspect-[4/3.2] w-full rounded-[26px] overflow-hidden bg-neutral-100 ring-1 ring-black/[0.05] mb-4">
+                  <div className="relative aspect-[4/3.8] w-full rounded-[24px] overflow-hidden isolate bg-neutral-100 ring-1 ring-black/[0.05] mb-4">
                     {liveEditActive && (
-                      <div className="absolute top-3 right-3 z-20">
+                      <div className="absolute top-3.5 right-3.5 z-20">
                         <AdminCardOverlay compact onEdit={() => openArticleQuickEditor(criticDisplay.left)} />
                       </div>
                     )}
-                    <div className="w-full h-full transition-transform duration-700 ease-[cubic-bezier(0.19,1,0.22,1)] group-hover:scale-[1.04] group-data-[armed=true]:scale-[1.04]">
+                    <div className="w-full h-full will-change-transform transition-transform duration-[2200ms] ease-[cubic-bezier(0.12,1,0.24,1)] group-hover:scale-[1.12] group-data-[armed=true]:scale-[1.12]">
                       <EditorialArtwork
                         image={criticDisplay.left.image}
                         alt={criticDisplay.left.title}
@@ -1187,8 +1456,8 @@ export default function App() {
                     </div>
                   </div>
                   <div className="px-1 space-y-2">
-                    <h3 className="text-[15.5px] font-semibold text-[#111111] group-hover:text-[#7C3AED] group-data-[armed=true]:text-[#7C3AED] transition-colors leading-[1.48]">
-                      <span className="cc-underline-link">{criticDisplay.left.title}</span>
+                    <h3 className="text-[17px] sm:text-[18.5px] lg:text-[20px] font-semibold text-[#111111] group-hover:text-[#7C3AED] group-data-[armed=true]:text-[#7C3AED] transition-colors duration-700 leading-[1.45]">
+                      <SequentialUnderlineText text={criticDisplay.left.title} />
                     </h3>
                     <div className="flex items-center gap-2 text-xs text-neutral-500">
                       <span>{criticDisplay.left.author}</span>
@@ -1200,10 +1469,10 @@ export default function App() {
 
                 {/* Center Wide Feature Overlay Card */}
                 <motion.article
-                  initial={{ opacity: 0, y: 28, scale: 0.985 }}
+                  initial={{ opacity: 0, y: 28, scale: 0.992 }}
                   whileInView={{ opacity: 1, y: 0, scale: 1 }}
-                  viewport={{ once: true, amount: 0.05 }}
-                  transition={{ duration: 0.9, delay: 0.16, ease: [0.19, 1, 0.22, 1] }}
+                  viewport={{ once: true, amount: 0.02 }}
+                  transition={{ duration: 1.95, delay: 0.2, ease: [0.12, 1, 0.24, 1] }}
                   data-blog-card-id={criticDisplay.center.id}
                   data-armed={armedId === criticDisplay.center.id ? 'true' : 'false'}
                   onPointerDown={handlePointerDown}
@@ -1217,9 +1486,9 @@ export default function App() {
                   tabIndex={0}
                   role="button"
                   onClick={() => handleActivate(criticDisplay.center)}
-                  className="lg:col-span-6 group relative min-h-[380px] sm:min-h-[470px] rounded-[32px] overflow-hidden bg-[#171226] ring-1 ring-black/[0.06] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
+                  className="lg:col-span-6 group relative min-h-[480px] sm:min-h-[600px] lg:min-h-[660px] rounded-[28px] overflow-hidden isolate bg-[#171226] ring-1 ring-black/[0.06] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
                 >
-                  <div className="absolute inset-0 transition-transform duration-900 ease-[cubic-bezier(0.19,1,0.22,1)] group-hover:scale-[1.03] group-data-[armed=true]:scale-[1.03]">
+                  <div className="absolute inset-0 will-change-transform transition-transform duration-[2200ms] ease-[cubic-bezier(0.12,1,0.24,1)] group-hover:scale-[1.12] group-data-[armed=true]:scale-[1.12]">
                     <EditorialArtwork
                       image={criticDisplay.center.image}
                       alt={criticDisplay.center.title}
@@ -1230,7 +1499,7 @@ export default function App() {
                     aria-hidden="true"
                     className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-black/20"
                   />
-                  <div className="relative z-10 h-full flex flex-col justify-end p-7 sm:p-9 space-y-2.5">
+                  <div className="relative z-10 h-full flex flex-col justify-end p-7 sm:p-10 space-y-3">
                     {liveEditActive && (
                       <div className="absolute top-5 right-5 z-20">
                         <AdminCardOverlay onEdit={() => openArticleQuickEditor(criticDisplay.center)} />
@@ -1239,8 +1508,8 @@ export default function App() {
                     <div className="text-[11px] font-medium uppercase tracking-[0.14em] text-white/75">
                       {criticDisplay.center.category}
                     </div>
-                    <h3 className="text-xl sm:text-[28px] font-bold text-white leading-[1.38] max-w-lg text-balance">
-                      <span className="cc-underline-link">{criticDisplay.center.title}</span>
+                    <h3 className="text-2xl sm:text-[32px] lg:text-[36px] font-bold text-white leading-[1.35] max-w-xl text-balance">
+                      <SequentialUnderlineText text={criticDisplay.center.title} thickness="thick" />
                     </h3>
                     <div className="text-xs text-white/80 tabular-nums">
                       {criticDisplay.center.author} · {criticDisplay.center.date}
@@ -1250,10 +1519,10 @@ export default function App() {
 
                 {/* Right Side Card */}
                 <motion.article
-                  initial={{ opacity: 0, y: 24, scale: 0.985 }}
+                  initial={{ opacity: 0, y: 26, scale: 0.992 }}
                   whileInView={{ opacity: 1, y: 0, scale: 1 }}
-                  viewport={{ once: true, amount: 0.05 }}
-                  transition={{ duration: 0.82, delay: 0.26, ease: [0.19, 1, 0.22, 1] }}
+                  viewport={{ once: true, amount: 0.02 }}
+                  transition={{ duration: 1.85, delay: 0.32, ease: [0.12, 1, 0.24, 1] }}
                   data-blog-card-id={criticDisplay.right.id}
                   data-armed={armedId === criticDisplay.right.id ? 'true' : 'false'}
                   onPointerDown={handlePointerDown}
@@ -1267,15 +1536,15 @@ export default function App() {
                   tabIndex={0}
                   role="button"
                   onClick={() => handleActivate(criticDisplay.right)}
-                  className="lg:col-span-3 group flex flex-col cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] rounded-[26px]"
+                  className="lg:col-span-3 group flex flex-col cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] rounded-[24px]"
                 >
-                  <div className="relative aspect-[4/3.2] w-full rounded-[26px] overflow-hidden bg-neutral-100 ring-1 ring-black/[0.05] mb-4">
+                  <div className="relative aspect-[4/3.8] w-full rounded-[24px] overflow-hidden isolate bg-neutral-100 ring-1 ring-black/[0.05] mb-4">
                     {liveEditActive && (
-                      <div className="absolute top-3 right-3 z-20">
+                      <div className="absolute top-3.5 right-3.5 z-20">
                         <AdminCardOverlay compact onEdit={() => openArticleQuickEditor(criticDisplay.right)} />
                       </div>
                     )}
-                    <div className="w-full h-full transition-transform duration-700 ease-[cubic-bezier(0.19,1,0.22,1)] group-hover:scale-[1.04] group-data-[armed=true]:scale-[1.04]">
+                    <div className="w-full h-full will-change-transform transition-transform duration-[2200ms] ease-[cubic-bezier(0.12,1,0.24,1)] group-hover:scale-[1.12] group-data-[armed=true]:scale-[1.12]">
                       <EditorialArtwork
                         image={criticDisplay.right.image}
                         alt={criticDisplay.right.title}
@@ -1283,8 +1552,8 @@ export default function App() {
                     </div>
                   </div>
                   <div className="px-1 space-y-2">
-                    <h3 className="text-[15.5px] font-semibold text-[#111111] group-hover:text-[#7C3AED] group-data-[armed=true]:text-[#7C3AED] transition-colors leading-[1.48]">
-                      <span className="cc-underline-link">{criticDisplay.right.title}</span>
+                    <h3 className="text-[17px] sm:text-[18.5px] lg:text-[20px] font-semibold text-[#111111] group-hover:text-[#7C3AED] group-data-[armed=true]:text-[#7C3AED] transition-colors duration-700 leading-[1.45]">
+                      <SequentialUnderlineText text={criticDisplay.right.title} />
                     </h3>
                     <div className="flex items-center gap-2 text-xs text-neutral-500">
                       <span>{criticDisplay.right.author}</span>
@@ -1296,17 +1565,17 @@ export default function App() {
               </div>
 
               {/* Bottom 4-Column Row */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 pt-10">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-5 pt-10 lg:pt-12">
                 {criticDisplay.bottomRow.map((item, idx) => (
                   <motion.article
                     key={item.id}
-                    initial={{ opacity: 0, y: 24, scale: 0.985 }}
+                    initial={{ opacity: 0, y: 26, scale: 0.992 }}
                     whileInView={{ opacity: 1, y: 0, scale: 1 }}
-                    viewport={{ once: true, amount: 0.05 }}
+                    viewport={{ once: true, amount: 0.02 }}
                     transition={{
-                      duration: 0.8,
-                      delay: 0.08 + idx * 0.1,
-                      ease: [0.19, 1, 0.22, 1],
+                      duration: 1.85,
+                      delay: 0.1 + idx * 0.16,
+                      ease: [0.12, 1, 0.24, 1],
                     }}
                     data-blog-card-id={item.id}
                     data-armed={armedId === item.id ? 'true' : 'false'}
@@ -1321,21 +1590,21 @@ export default function App() {
                     tabIndex={0}
                     role="button"
                     onClick={() => handleActivate(item)}
-                    className="group flex flex-col cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] rounded-[26px]"
+                    className="group flex flex-col cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] rounded-[24px]"
                   >
-                    <div className="relative aspect-[4/3] w-full rounded-[26px] overflow-hidden bg-neutral-100 ring-1 ring-black/[0.05] mb-3.5">
+                    <div className="relative aspect-[4/3.45] w-full rounded-[24px] overflow-hidden isolate bg-neutral-100 ring-1 ring-black/[0.05] mb-4">
                       {liveEditActive && (
-                        <div className="absolute top-3 right-3 z-20">
+                        <div className="absolute top-3.5 right-3.5 z-20">
                           <AdminCardOverlay compact onEdit={() => openArticleQuickEditor(item)} />
                         </div>
                       )}
-                      <div className="w-full h-full transition-transform duration-700 ease-[cubic-bezier(0.19,1,0.22,1)] group-hover:scale-[1.04] group-data-[armed=true]:scale-[1.04]">
+                      <div className="w-full h-full will-change-transform transition-transform duration-[2200ms] ease-[cubic-bezier(0.12,1,0.24,1)] group-hover:scale-[1.12] group-data-[armed=true]:scale-[1.12]">
                         <EditorialArtwork image={item.image} alt={item.title} />
                       </div>
                     </div>
                     <div className="space-y-2 flex-1 flex flex-col justify-between px-1">
-                      <h3 className="text-[15.5px] font-semibold text-[#111111] group-hover:text-[#7C3AED] group-data-[armed=true]:text-[#7C3AED] transition-colors leading-[1.48]">
-                        <span className="cc-underline-link">{item.title}</span>
+                      <h3 className="text-[16.5px] sm:text-[18px] lg:text-[19.5px] font-semibold text-[#111111] group-hover:text-[#7C3AED] group-data-[armed=true]:text-[#7C3AED] transition-colors duration-700 leading-[1.45]">
+                        <SequentialUnderlineText text={item.title} />
                       </h3>
                       <div className="flex items-center gap-2 text-xs text-neutral-500">
                         <span>{item.author}</span>
@@ -1351,10 +1620,10 @@ export default function App() {
               </section>
             )}
 
-            {/* SECTION 5: ALL THINGS BTS */}
+            {/* SECTION 5: ALL THINGS DICE */}
             {liveEditActive && (
               <AdminSectionBar
-                label="ALL THINGS BTS"
+                label="ALL THINGS DICE"
                 visible={effectiveSiteSettings.showAllThingsSection}
                 onToggleVisible={() =>
                   saveInlineSetting({
@@ -1368,14 +1637,14 @@ export default function App() {
               <section
                 id="all-things"
                 aria-label={effectiveSiteSettings.allThingsHeading}
-                className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-12 py-12 sm:py-16 border-t border-neutral-200/75"
+                className="w-full px-3 sm:px-5 lg:px-6 xl:px-7 py-14 sm:py-18 border-t border-neutral-200/75"
               >
                 <motion.div
-                  initial={{ opacity: 0, y: 18 }}
+                  initial={{ opacity: 0, y: 20 }}
                   whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.15 }}
-                  transition={{ duration: 0.78, ease: [0.19, 1, 0.22, 1] }}
-                  className="flex items-center justify-between gap-4 mb-7"
+                  viewport={{ once: true, amount: 0.08 }}
+                  transition={{ duration: 1.7, ease: [0.12, 1, 0.24, 1] }}
+                  className="flex items-center justify-between gap-4 mb-8"
                 >
                   <InlineTextEditor
                     as="h2"
@@ -1383,7 +1652,7 @@ export default function App() {
                     editMode={liveEditActive}
                     maxLength={80}
                     onSave={(val) => saveInlineSetting({ allThingsHeading: val })}
-                    className="text-2xl sm:text-[32px] font-bold tracking-tight text-[#111111]"
+                    className="text-2xl sm:text-[34px] font-bold tracking-tight text-[#111111]"
                   />
                   <button
                     type="button"
@@ -1393,18 +1662,18 @@ export default function App() {
                         items: allThingsBtsItems,
                       })
                     }
-                    className="group inline-flex items-center gap-2 px-4 py-2 rounded-full border border-neutral-200/90 bg-white text-xs font-medium text-[#111111] hover:bg-[#111111] hover:text-white hover:border-[#111111] active:scale-[0.97] transition-all duration-200 cursor-pointer whitespace-nowrap"
+                    className="group inline-flex items-center gap-2 px-4 py-2 rounded-[10px] border border-neutral-200/90 bg-white text-xs font-medium text-[#111111] hover:bg-[#111111] hover:text-white hover:border-[#111111] active:scale-[0.97] transition-all duration-500 cursor-pointer whitespace-nowrap"
                   >
                     <span>ดูทั้งหมด</span>
                     <CurvedArrow className="w-3.5 h-3.5" />
                   </button>
                 </motion.div>
 
-              {/* Centered Tactile Rounded Category Tabs */}
+              {/* Centered Category Tabs */}
               <div
                 role="tablist"
-                aria-label="ALL THINGS BTS Categories"
-                className="flex flex-wrap items-center justify-center gap-2.5 mb-10"
+                aria-label="ALL THINGS DICE Categories"
+                className="flex flex-wrap items-center justify-center gap-2 mb-10"
               >
                 {ALL_THINGS_TABS.map((tab) => {
                   const active = allThingsTab === tab;
@@ -1415,7 +1684,7 @@ export default function App() {
                       role="tab"
                       aria-selected={active}
                       onClick={() => setAllThingsTab(tab)}
-                      className={`px-5 py-2.5 rounded-full text-xs tracking-wide uppercase whitespace-nowrap shrink-0 active:scale-[0.97] transition-all duration-200 cursor-pointer ${
+                      className={`px-5 py-2.5 rounded-[10px] text-xs tracking-wide uppercase whitespace-nowrap shrink-0 active:scale-[0.97] transition-all duration-500 cursor-pointer ${
                         active
                           ? 'bg-[#111111] text-white font-semibold shadow-sm'
                           : 'bg-neutral-100/85 text-neutral-600 font-medium hover:bg-neutral-200/80 hover:text-[#111111]'
@@ -1431,19 +1700,19 @@ export default function App() {
               <AnimatePresence mode="wait">
                 <motion.div
                   key={allThingsTab}
-                  initial={{ opacity: 0, y: 14 }}
+                  initial={{ opacity: 0, y: 16 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -10 }}
-                  transition={{ duration: 0.45, ease: [0.19, 1, 0.22, 1] }}
-                  className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-stretch"
+                  exit={{ opacity: 0, y: -12 }}
+                  transition={{ duration: 1.05, ease: [0.12, 1, 0.24, 1] }}
+                  className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-stretch"
                 >
                 {/* Left Card */}
                 {allThingsDisplay[0] && (
                   <motion.article
-                    initial={{ opacity: 0, y: 24, scale: 0.985 }}
+                    initial={{ opacity: 0, y: 26, scale: 0.992 }}
                     whileInView={{ opacity: 1, y: 0, scale: 1 }}
-                    viewport={{ once: true, amount: 0.05 }}
-                    transition={{ duration: 0.82, delay: 0.06, ease: [0.19, 1, 0.22, 1] }}
+                    viewport={{ once: true, amount: 0.02 }}
+                    transition={{ duration: 1.85, delay: 0.08, ease: [0.12, 1, 0.24, 1] }}
                     data-blog-card-id={allThingsDisplay[0].id}
                     data-armed={armedId === allThingsDisplay[0].id ? 'true' : 'false'}
                     onPointerDown={handlePointerDown}
@@ -1457,15 +1726,15 @@ export default function App() {
                     tabIndex={0}
                     role="button"
                     onClick={() => handleActivate(allThingsDisplay[0])}
-                    className="lg:col-span-3 group flex flex-col cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] rounded-[26px]"
+                    className="lg:col-span-3 group flex flex-col cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] rounded-[24px]"
                   >
-                    <div className="relative aspect-[4/3.2] w-full rounded-[26px] overflow-hidden bg-neutral-100 ring-1 ring-black/[0.05] mb-4">
+                    <div className="relative aspect-[4/3.8] w-full rounded-[24px] overflow-hidden isolate bg-neutral-100 ring-1 ring-black/[0.05] mb-4">
                       {liveEditActive && (
-                        <div className="absolute top-3 right-3 z-20">
+                        <div className="absolute top-3.5 right-3.5 z-20">
                           <AdminCardOverlay compact onEdit={() => openArticleQuickEditor(allThingsDisplay[0])} />
                         </div>
                       )}
-                      <div className="w-full h-full transition-transform duration-700 ease-[cubic-bezier(0.19,1,0.22,1)] group-hover:scale-[1.04] group-data-[armed=true]:scale-[1.04]">
+                      <div className="w-full h-full will-change-transform transition-transform duration-[2200ms] ease-[cubic-bezier(0.12,1,0.24,1)] group-hover:scale-[1.12] group-data-[armed=true]:scale-[1.12]">
                         <EditorialArtwork
                           image={allThingsDisplay[0].image}
                           alt={allThingsDisplay[0].title}
@@ -1473,8 +1742,8 @@ export default function App() {
                       </div>
                     </div>
                     <div className="px-1 space-y-2">
-                      <h3 className="text-[15.5px] font-semibold text-[#111111] group-hover:text-[#7C3AED] group-data-[armed=true]:text-[#7C3AED] transition-colors leading-[1.48]">
-                        <span className="cc-underline-link">{allThingsDisplay[0].title}</span>
+                      <h3 className="text-[17px] sm:text-[18.5px] lg:text-[20px] font-semibold text-[#111111] group-hover:text-[#7C3AED] group-data-[armed=true]:text-[#7C3AED] transition-colors duration-700 leading-[1.45]">
+                        <SequentialUnderlineText text={allThingsDisplay[0].title} />
                       </h3>
                       <div className="flex items-center gap-2 text-xs text-neutral-500">
                         <span>{allThingsDisplay[0].author}</span>
@@ -1488,10 +1757,10 @@ export default function App() {
                 {/* Center Wide Feature Card */}
                 {allThingsDisplay[1] && (
                   <motion.article
-                    initial={{ opacity: 0, y: 28, scale: 0.985 }}
+                    initial={{ opacity: 0, y: 28, scale: 0.992 }}
                     whileInView={{ opacity: 1, y: 0, scale: 1 }}
-                    viewport={{ once: true, amount: 0.05 }}
-                    transition={{ duration: 0.9, delay: 0.16, ease: [0.19, 1, 0.22, 1] }}
+                    viewport={{ once: true, amount: 0.02 }}
+                    transition={{ duration: 1.95, delay: 0.2, ease: [0.12, 1, 0.24, 1] }}
                     data-blog-card-id={allThingsDisplay[1].id}
                     data-armed={armedId === allThingsDisplay[1].id ? 'true' : 'false'}
                     onPointerDown={handlePointerDown}
@@ -1505,9 +1774,9 @@ export default function App() {
                     tabIndex={0}
                     role="button"
                     onClick={() => handleActivate(allThingsDisplay[1])}
-                    className="lg:col-span-6 group relative min-h-[380px] sm:min-h-[470px] rounded-[32px] overflow-hidden bg-[#171226] ring-1 ring-black/[0.06] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
+                    className="lg:col-span-6 group relative min-h-[480px] sm:min-h-[600px] lg:min-h-[660px] rounded-[28px] overflow-hidden isolate bg-[#171226] ring-1 ring-black/[0.06] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
                   >
-                    <div className="absolute inset-0 transition-transform duration-900 ease-[cubic-bezier(0.19,1,0.22,1)] group-hover:scale-[1.03] group-data-[armed=true]:scale-[1.03]">
+                    <div className="absolute inset-0 will-change-transform transition-transform duration-[2200ms] ease-[cubic-bezier(0.12,1,0.24,1)] group-hover:scale-[1.12] group-data-[armed=true]:scale-[1.12]">
                       <EditorialArtwork
                         image={allThingsDisplay[1].image}
                         alt={allThingsDisplay[1].title}
@@ -1518,7 +1787,7 @@ export default function App() {
                       aria-hidden="true"
                       className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-black/20"
                     />
-                    <div className="relative z-10 h-full flex flex-col justify-end p-7 sm:p-9 space-y-2.5">
+                    <div className="relative z-10 h-full flex flex-col justify-end p-7 sm:p-10 space-y-3">
                       {liveEditActive && (
                         <div className="absolute top-5 right-5 z-20">
                           <AdminCardOverlay onEdit={() => openArticleQuickEditor(allThingsDisplay[1])} />
@@ -1527,8 +1796,8 @@ export default function App() {
                       <div className="text-[11px] font-medium uppercase tracking-[0.14em] text-white/75">
                         {allThingsDisplay[1].category}
                       </div>
-                      <h3 className="text-xl sm:text-[28px] font-bold text-white leading-[1.38] max-w-lg text-balance">
-                        <span className="cc-underline-link">{allThingsDisplay[1].title}</span>
+                      <h3 className="text-2xl sm:text-[32px] lg:text-[36px] font-bold text-white leading-[1.35] max-w-xl text-balance">
+                        <SequentialUnderlineText text={allThingsDisplay[1].title} thickness="thick" />
                       </h3>
                       <div className="text-xs text-white/80 tabular-nums">
                         {allThingsDisplay[1].author} · {allThingsDisplay[1].date}
@@ -1540,10 +1809,10 @@ export default function App() {
                 {/* Right Card */}
                 {allThingsDisplay[2] && (
                   <motion.article
-                    initial={{ opacity: 0, y: 24, scale: 0.985 }}
+                    initial={{ opacity: 0, y: 26, scale: 0.992 }}
                     whileInView={{ opacity: 1, y: 0, scale: 1 }}
-                    viewport={{ once: true, amount: 0.05 }}
-                    transition={{ duration: 0.82, delay: 0.26, ease: [0.19, 1, 0.22, 1] }}
+                    viewport={{ once: true, amount: 0.02 }}
+                    transition={{ duration: 1.85, delay: 0.32, ease: [0.12, 1, 0.24, 1] }}
                     data-blog-card-id={allThingsDisplay[2].id}
                     data-armed={armedId === allThingsDisplay[2].id ? 'true' : 'false'}
                     onPointerDown={handlePointerDown}
@@ -1557,15 +1826,15 @@ export default function App() {
                     tabIndex={0}
                     role="button"
                     onClick={() => handleActivate(allThingsDisplay[2])}
-                    className="lg:col-span-3 group flex flex-col cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] rounded-[26px]"
+                    className="lg:col-span-3 group flex flex-col cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] rounded-[24px]"
                   >
-                    <div className="relative aspect-[4/3.2] w-full rounded-[26px] overflow-hidden bg-neutral-100 ring-1 ring-black/[0.05] mb-4">
+                    <div className="relative aspect-[4/3.8] w-full rounded-[24px] overflow-hidden isolate bg-neutral-100 ring-1 ring-black/[0.05] mb-4">
                       {liveEditActive && (
-                        <div className="absolute top-3 right-3 z-20">
+                        <div className="absolute top-3.5 right-3.5 z-20">
                           <AdminCardOverlay compact onEdit={() => openArticleQuickEditor(allThingsDisplay[2])} />
                         </div>
                       )}
-                      <div className="w-full h-full transition-transform duration-700 ease-[cubic-bezier(0.19,1,0.22,1)] group-hover:scale-[1.04] group-data-[armed=true]:scale-[1.04]">
+                      <div className="w-full h-full will-change-transform transition-transform duration-[2200ms] ease-[cubic-bezier(0.12,1,0.24,1)] group-hover:scale-[1.12] group-data-[armed=true]:scale-[1.12]">
                         <EditorialArtwork
                           image={allThingsDisplay[2].image}
                           alt={allThingsDisplay[2].title}
@@ -1573,8 +1842,8 @@ export default function App() {
                       </div>
                     </div>
                     <div className="px-1 space-y-2">
-                      <h3 className="text-[15.5px] font-semibold text-[#111111] group-hover:text-[#7C3AED] group-data-[armed=true]:text-[#7C3AED] transition-colors leading-[1.48]">
-                        <span className="cc-underline-link">{allThingsDisplay[2].title}</span>
+                      <h3 className="text-[17px] sm:text-[18.5px] lg:text-[20px] font-semibold text-[#111111] group-hover:text-[#7C3AED] group-data-[armed=true]:text-[#7C3AED] transition-colors duration-700 leading-[1.45]">
+                        <SequentialUnderlineText text={allThingsDisplay[2].title} />
                       </h3>
                       <div className="flex items-center gap-2 text-xs text-neutral-500">
                         <span>{allThingsDisplay[2].author}</span>
@@ -1636,7 +1905,7 @@ export default function App() {
       {/* FOOTER */}
       <footer className="bg-transparent border-t border-neutral-200/80">
         <div
-          className={`max-w-[1400px] mx-auto px-5 sm:px-8 lg:px-12 py-10 flex flex-col sm:flex-row items-center justify-between gap-6 text-xs text-neutral-500 ${
+          className={`w-full px-3 sm:px-5 lg:px-6 xl:px-7 py-10 flex flex-col sm:flex-row items-center justify-between gap-6 text-xs text-neutral-500 ${
             isAdmin ? 'pb-24 sm:pb-24' : ''
           }`}
         >
@@ -1654,63 +1923,37 @@ export default function App() {
           <div className="flex flex-wrap items-center justify-center gap-6">
             <button
               type="button"
-              onClick={() =>
-                setArchiveModal({
-                  title: 'คลังข้อมูลทั้งหมด — Archive Search',
-                  items: allArchiveItems,
-                })
-              }
-              className="hover:text-[#7C3AED] transition-colors cursor-pointer"
+              onClick={navigateToLatest}
+              className="hover:text-[#7C3AED] transition-colors cursor-pointer uppercase"
             >
-              Archive Search
+              {effectiveSiteSettings.navStoryLabel}
             </button>
             <button
               type="button"
-              onClick={() => {
-                if (isAdmin) {
-                  setEditMode((prev) => !prev);
-                } else {
-                  setShowAdminAuthModal(true);
-                }
-              }}
-              className={`transition-colors cursor-pointer ${
-                liveEditActive
-                  ? 'font-semibold text-[#7C3AED]'
-                  : 'hover:text-[#7C3AED]'
-              }`}
+              onClick={navigateToDiscography}
+              className="hover:text-[#7C3AED] transition-colors cursor-pointer uppercase"
             >
-              {isAdmin ? (liveEditActive ? 'Exit Edit Mode' : 'Edit Site') : 'Admin'}
+              DISCOGRAPHY &amp; LYRICS
             </button>
-            {effectiveSiteSettings.socialXUrl && (
-              <a
-                href={effectiveSiteSettings.socialXUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="hover:text-[#7C3AED] transition-colors"
-              >
-                X (Twitter)
-              </a>
-            )}
-            {effectiveSiteSettings.socialFacebookUrl && (
-              <a
-                href={effectiveSiteSettings.socialFacebookUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="hover:text-[#7C3AED] transition-colors"
-              >
-                Facebook
-              </a>
-            )}
-            {effectiveSiteSettings.socialInstagramUrl && (
-              <a
-                href={effectiveSiteSettings.socialInstagramUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="hover:text-[#7C3AED] transition-colors"
-              >
-                Instagram
-              </a>
-            )}
+            <button
+              type="button"
+              onClick={() => navigateToCritic('THE CRITIC')}
+              className="hover:text-[#7C3AED] transition-colors cursor-pointer uppercase"
+            >
+              THE CRITIC &amp; INTERVIEW
+            </button>
+            <a
+              href="https://www.prizefordice.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] border border-neutral-300 bg-white text-[11.5px] font-medium tracking-wide uppercase text-[#111111] hover:bg-[#111111] hover:text-white hover:border-[#111111] active:scale-[0.97] transition-all duration-500 whitespace-nowrap"
+            >
+              <span>BACK TO MAIN WEBSITE</span>
+              <ArrowUpRight
+                className="w-3.5 h-3.5 transition-transform duration-500 ease-[cubic-bezier(0.12,1,0.24,1)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                aria-hidden="true"
+              />
+            </a>
           </div>
         </div>
       </footer>
