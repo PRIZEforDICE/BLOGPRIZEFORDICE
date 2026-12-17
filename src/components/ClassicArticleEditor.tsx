@@ -277,6 +277,8 @@ export const ClassicArticleEditor: React.FC<ClassicArticleEditorProps> = ({
   );
   const [showRowTwo, setShowRowTwo] = useState(true);
   const [blockFormat, setBlockFormat] = useState<BlockFormatOption>('p');
+  const [showTranslationsBox, setShowTranslationsBox] = useState(false);
+  const [translationLangTab, setTranslationLangTab] = useState<'en' | 'zh' | 'ja' | 'ko'>('en');
 
   // Permalink state
   const [editingSlug, setEditingSlug] = useState(false);
@@ -1784,6 +1786,109 @@ export const ClassicArticleEditor: React.FC<ClassicArticleEditorProps> = ({
                 />
               </div>
             </div>
+          </div>
+
+          {/* BOX 4: OPTIONAL MULTI-LANGUAGE OVERRIDES */}
+          <div className="rounded-xl border border-neutral-200 bg-white overflow-hidden shadow-2xs">
+            <button
+              type="button"
+              onClick={() => setShowTranslationsBox((prev) => !prev)}
+              className="w-full px-4 py-2.5 bg-[#FAF8FF] border-b border-neutral-200 flex items-center justify-between text-xs font-bold text-[#111111] cursor-pointer"
+            >
+              <span>แปลบทความหลายภาษา (ไม่บังคับ)</span>
+              {showTranslationsBox ? (
+                <ChevronDown className="w-3.5 h-3.5 text-neutral-500" />
+              ) : (
+                <ChevronRight className="w-3.5 h-3.5 text-neutral-500" />
+              )}
+            </button>
+
+            {showTranslationsBox && (
+              <div className="p-4 space-y-3">
+                <div className="flex items-center gap-1 p-1 rounded-lg bg-[#F4F4F5]">
+                  {(['en', 'zh', 'ja', 'ko'] as const).map((code) => (
+                    <button
+                      key={code}
+                      type="button"
+                      onClick={() => setTranslationLangTab(code)}
+                      className={`flex-1 py-1 rounded-md text-[11px] font-semibold uppercase transition-colors cursor-pointer ${
+                        translationLangTab === code
+                          ? 'bg-white text-[#111111] shadow-2xs'
+                          : 'text-neutral-500 hover:text-[#111111]'
+                      }`}
+                    >
+                      {code}
+                    </button>
+                  ))}
+                </div>
+
+                {(() => {
+                  const activeLoc = draft.translations?.[translationLangTab] ?? {};
+                  const updateLoc = (patch: Partial<typeof activeLoc>) => {
+                    const nextTranslations = {
+                      ...(draft.translations || {}),
+                      [translationLangTab]: {
+                        ...activeLoc,
+                        ...patch,
+                      },
+                    };
+                    setDraft({ ...draft, translations: nextTranslations });
+                  };
+
+                  return (
+                    <div className="space-y-2.5">
+                      <div className="space-y-1">
+                        <label className="block text-[11px] font-semibold text-neutral-600">
+                          ชื่อเรื่อง ({translationLangTab.toUpperCase()})
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={240}
+                          value={activeLoc.title || ''}
+                          onChange={(e) => updateLoc({ title: e.target.value })}
+                          placeholder={`Title in ${translationLangTab.toUpperCase()}...`}
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-[#FAF8FF]/70 focus:bg-white border border-neutral-200 text-xs focus:outline-none focus:border-[#7C3AED]"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="block text-[11px] font-semibold text-neutral-600">
+                          คำโปรย ({translationLangTab.toUpperCase()})
+                        </label>
+                        <textarea
+                          rows={2}
+                          maxLength={500}
+                          value={activeLoc.excerpt || ''}
+                          onChange={(e) => updateLoc({ excerpt: e.target.value })}
+                          placeholder={`Excerpt in ${translationLangTab.toUpperCase()}...`}
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-[#FAF8FF]/70 focus:bg-white border border-neutral-200 text-xs focus:outline-none focus:border-[#7C3AED]"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="block text-[11px] font-semibold text-neutral-600">
+                          เนื้อเรื่อง ({translationLangTab.toUpperCase()} — แยกย่อหน้าด้วยการเว้นบรรทัด)
+                        </label>
+                        <textarea
+                          rows={4}
+                          value={(activeLoc.body || []).join('\n\n')}
+                          onChange={(e) =>
+                            updateLoc({
+                              body: e.target.value
+                                .split(/\n{2,}/)
+                                .map((p) => p.trim())
+                                .filter(Boolean),
+                            })
+                          }
+                          placeholder={`Article body in ${translationLangTab.toUpperCase()}...`}
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-[#FAF8FF]/70 focus:bg-white border border-neutral-200 text-xs leading-relaxed focus:outline-none focus:border-[#7C3AED]"
+                        />
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+            )}
           </div>
         </aside>
       </div>

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -13,6 +13,7 @@ import {
   FolderPlus,
   History,
   LogOut,
+  Menu,
   Pencil,
   Plus,
   RefreshCw,
@@ -59,6 +60,7 @@ import { ScrollStoryMarqueeSection } from './SectionMarquee';
 import { SequentialUnderlineText } from './SequentialUnderlineText';
 
 type AdminTab = 'live' | 'articles' | 'categories' | 'logs' | 'settings';
+type LivePageView = 'home' | 'latest' | 'discography' | 'critic' | 'all_things';
 
 interface AdminPageProps {
   user: User | null;
@@ -116,6 +118,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   onEnterLiveEditor,
 }) => {
   const [activeTab, setActiveTab] = useState<AdminTab>('live');
+  const [livePageView, setLivePageView] = useState<LivePageView>('home');
   const [isAdmin, setIsAdmin] = useState(false);
   const [checkingAdmin, setCheckingAdmin] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -142,7 +145,24 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   // Live homepage preview states
   const [liveCriticTab, setLiveCriticTab] = useState<'THE CRITIC' | 'THE INTERVIEW'>('THE CRITIC');
   const [liveAllThingsTab, setLiveAllThingsTab] = useState<string>('HOW TO');
+  const [liveAllThingsPageTab, setLiveAllThingsPageTab] = useState<string>('ALL');
   const [editingInlineField, setEditingInlineField] = useState<string | null>(null);
+
+  // Header scroll-fold & responsive collapse states
+  const [isAdminScrollFolded, setIsAdminScrollFolded] = useState(false);
+  const [adminMobileMenuOpen, setAdminMobileMenuOpen] = useState(false);
+  const [isAdminNavFolded, setIsAdminNavFolded] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 1200 : false
+  );
+  const adminHeaderRef = useRef<HTMLElement | null>(null);
+  const adminBarRef = useRef<HTMLDivElement | null>(null);
+  const adminLogoRef = useRef<HTMLButtonElement | null>(null);
+  const adminRightRef = useRef<HTMLDivElement | null>(null);
+  const adminMeasureNavRef = useRef<HTMLDivElement | null>(null);
+  const adminSearchInputRef = useRef<HTMLInputElement | null>(null);
+  const adminLastScrollYRef = useRef<number>(
+    typeof window !== 'undefined' ? window.scrollY : 0
+  );
 
   // Category editor states
   const [newCategoryName, setNewCategoryName] = useState('');
@@ -258,6 +278,103 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     }
   }, [allThingsCategoryItems, liveAllThingsTab]);
 
+  // Responsive collapse of primary website navigation tabs inside Admin Top Bar
+  useEffect(() => {
+    const updateNavFold = () => {
+      const bar = adminBarRef.current;
+      const logo = adminLogoRef.current;
+      const right = adminRightRef.current;
+      const measureNav = adminMeasureNavRef.current;
+      if (!bar || !logo || !right || !measureNav) return;
+      const barInnerWidth = bar.clientWidth - 48;
+      const requiredWidth =
+        logo.offsetWidth + measureNav.offsetWidth + right.offsetWidth + 56;
+      const shouldFold = window.innerWidth < 1180 || barInnerWidth < requiredWidth;
+      setIsAdminNavFolded((prev) => (prev === shouldFold ? prev : shouldFold));
+    };
+
+    updateNavFold();
+    document.fonts?.ready.then(updateNavFold).catch(() => {});
+
+    const ro =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateNavFold) : null;
+    if (ro && adminBarRef.current) ro.observe(adminBarRef.current);
+    window.addEventListener('resize', updateNavFold, { passive: true });
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', updateNavFold);
+    };
+  }, [isAdmin, settingsDraft.navStoryLabel, onEnterLiveEditor]);
+
+  useEffect(() => {
+    if (!isAdminNavFolded && adminMobileMenuOpen) {
+      setAdminMobileMenuOpen(false);
+    }
+  }, [isAdminNavFolded, adminMobileMenuOpen]);
+
+  // Smooth scroll-down fold for Admin Header matching the public website
+  useEffect(() => {
+    setIsAdminScrollFolded(false);
+    adminLastScrollYRef.current = typeof window !== 'undefined' ? window.scrollY : 0;
+  }, [activeTab, livePageView]);
+
+  useEffect(() => {
+    if (adminMobileMenuOpen || editingInlineField) {
+      setIsAdminScrollFolded(false);
+    }
+  }, [adminMobileMenuOpen, editingInlineField]);
+
+  useEffect(() => {
+    const handleScrollDirection = () => {
+      const currentY = Math.max(0, window.scrollY || window.pageYOffset || 0);
+      const prevY = adminLastScrollYRef.current;
+      const delta = currentY - prevY;
+      adminLastScrollYRef.current = currentY;
+
+      if (adminMobileMenuOpen || editingInlineField || currentY <= 60) {
+        setIsAdminScrollFolded(false);
+        return;
+      }
+
+      if (delta > 4 && currentY > 104) {
+        setIsAdminScrollFolded(true);
+      } else if (delta < -4) {
+        setIsAdminScrollFolded(false);
+      }
+    };
+
+    const handleTopHover = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse' && e.clientY <= 28) {
+        setIsAdminScrollFolded(false);
+      }
+    };
+
+    window.addEventListener('scroll', handleScrollDirection, { passive: true });
+    window.addEventListener('pointermove', handleTopHover, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', handleScrollDirection);
+      window.removeEventListener('pointermove', handleTopHover);
+    };
+  }, [adminMobileMenuOpen, editingInlineField]);
+
+  useEffect(() => {
+    if (!adminMobileMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (adminHeaderRef.current && !adminHeaderRef.current.contains(e.target as Node)) {
+        setAdminMobileMenuOpen(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setAdminMobileMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    window.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('keydown', handleKey);
+    };
+  }, [adminMobileMenuOpen]);
+
   // Combine Firestore articles + bundled defaults (Firestore overrides defaults by id)
   const mergedAdminArticles = useMemo<CmsArticle[]>(() => {
     const byId = new Map<string, CmsArticle>();
@@ -318,23 +435,47 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           ]
         : critic;
 
+    const criticAllFiltered =
+      liveCriticTab === 'THE INTERVIEW'
+        ? critic.filter((a) => a.category === 'THE INTERVIEW')
+        : critic.filter((a) => a.category !== 'THE INTERVIEW');
+
+    const criticPageItems =
+      criticAllFiltered.length > 0 ? criticAllFiltered : critic;
+
     const allThingsFiltered = [
       ...allThings.filter((a) => a.category === liveAllThingsTab),
       ...allThings.filter((a) => a.category !== liveAllThingsTab),
     ];
 
+    const allThingsPageItems =
+      liveAllThingsPageTab === 'ALL'
+        ? allThings
+        : allThings.filter((a) => a.category === liveAllThingsPageTab);
+
     return {
+      latestAll: latest,
       latestLead: latest[0] || mergedAdminArticles[0],
       latestSecondary: latest.slice(1, 5),
       lyrics,
+      storiesAll: stories,
       leadStory: stories[0] || latest[0],
       secondaryStories: stories.slice(1, 3),
       storyList: stories.slice(3, 8),
       criticTop3: criticFiltered.slice(0, 3),
       criticBottom4: criticFiltered.slice(3, 7),
+      criticPageItems,
       allThingsTop3: allThingsFiltered.slice(0, 3),
+      allThingsPageItems,
     };
-  }, [allThingsCategoryItems, effectiveCategories, liveAllThingsTab, liveCriticTab, mergedAdminArticles]);
+  }, [
+    allThingsCategoryItems,
+    effectiveCategories,
+    liveAllThingsPageTab,
+    liveAllThingsTab,
+    liveCriticTab,
+    mergedAdminArticles,
+  ]);
 
   const filteredArticles = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -694,12 +835,14 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     return (
       <div className="min-h-screen bg-white text-[#111111] flex items-center justify-center p-6">
         <div className="text-center space-y-4">
-          <img
-            src="/assets/aistudio/PRIZEFORDICE_NEWLOGO_WT-Photoroom_4846ddb1.png"
-            alt="PRIZE FOR DICE"
-            referrerPolicy="no-referrer"
-            className="h-10 w-[124px] object-cover mx-auto"
-          />
+          <div className="h-10 w-[166px] overflow-hidden mx-auto">
+            <img
+              src="/assets/aistudio/PRIZEFORDICE_BLOG_NEWLOGO_BK_92fcc448.png"
+              alt="PRIZE FOR DICE | BLOG"
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover object-[50%_48.5%] scale-[1.18]"
+            />
+          </div>
           <p className="text-xs text-neutral-500">กำลังตรวจสอบสิทธิ์เข้าสู่ห้องจัดการเนื้อหา...</p>
         </div>
       </div>
@@ -723,12 +866,14 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         <div className="flex-1 flex items-center justify-center p-5">
           <div className="max-w-md w-full bg-white border border-black/[0.08] rounded-[28px] shadow-[0_24px_60px_rgba(17,17,17,0.08)] overflow-hidden">
             <div className="px-7 pt-8 pb-5 border-b border-neutral-100 space-y-3 text-center">
-              <img
-                src="/assets/aistudio/PRIZEFORDICE_NEWLOGO_WT-Photoroom_4846ddb1.png"
-                alt="PRIZE FOR DICE"
-                referrerPolicy="no-referrer"
-                className="h-11 w-[132px] object-cover mx-auto"
-              />
+              <div className="h-11 w-[182px] overflow-hidden mx-auto">
+                <img
+                  src="/assets/aistudio/PRIZEFORDICE_BLOG_NEWLOGO_BK_92fcc448.png"
+                  alt="PRIZE FOR DICE | BLOG"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover object-[50%_48.5%] scale-[1.18]"
+                />
+              </div>
               <div>
                 <div className="text-[11px] font-medium uppercase tracking-[0.16em] text-neutral-500">
                   Editorial Studio
@@ -778,12 +923,14 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       <div className="min-h-screen bg-white text-[#111111] flex items-center justify-center p-5">
         <div className="max-w-md w-full bg-white border border-black/[0.08] rounded-[28px] shadow-[0_24px_60px_rgba(17,17,17,0.08)] overflow-hidden">
           <div className="px-6 py-5 border-b border-neutral-100 flex items-center justify-between gap-4">
-            <img
-              src="/assets/aistudio/PRIZEFORDICE_NEWLOGO_WT-Photoroom_4846ddb1.png"
-              alt="PRIZE FOR DICE"
-              referrerPolicy="no-referrer"
-              className="h-8 w-[96px] object-cover"
-            />
+            <div className="h-9 w-[148px] overflow-hidden shrink-0">
+              <img
+                src="/assets/aistudio/PRIZEFORDICE_BLOG_NEWLOGO_BK_92fcc448.png"
+                alt="PRIZE FOR DICE | BLOG"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover object-[50%_48.5%] scale-[1.18]"
+              />
+            </div>
             <button
               type="button"
               onClick={onBackToSite}
@@ -844,13 +991,66 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     );
   }
 
-  const navTabs: Array<{ id: AdminTab; label: string }> = [
-    { id: 'live', label: 'หน้าเว็บจริง & แก้ไขทันที' },
-    { id: 'articles', label: 'คลังบทความทั้งหมด' },
-    { id: 'categories', label: 'จัดการหมวดหมู่' },
-    { id: 'logs', label: 'ประวัติ LOG & กู้คืน' },
-    { id: 'settings', label: 'ตั้งค่า & ทีมงาน' },
+  const websiteMenuItems: Array<{
+    id: Exclude<LivePageView, 'home'>;
+    label: string;
+    defaultCategory: string;
+  }> = [
+    {
+      id: 'latest',
+      label: settingsDraft.navStoryLabel || 'THE LATEST',
+      defaultCategory: 'THE LATEST',
+    },
+    {
+      id: 'discography',
+      label: 'DISCOGRAPHY & LYRICS',
+      defaultCategory: 'LYRICS',
+    },
+    {
+      id: 'critic',
+      label: 'THE CRITIC & INTERVIEW',
+      defaultCategory: liveCriticTab,
+    },
+    {
+      id: 'all_things',
+      label: 'ALL THINGS DICE',
+      defaultCategory:
+        liveAllThingsPageTab === 'ALL'
+          ? allThingsCategoryItems[0]?.id || 'HOW TO'
+          : liveAllThingsPageTab,
+    },
   ];
+
+  const studioTabs: Array<{ id: AdminTab; label: string }> = [
+    { id: 'live', label: 'หน้าแรกเว็บ (ทุกหมวด)' },
+    { id: 'articles', label: `คลังบทความทั้งหมด (${counts.total})` },
+    { id: 'categories', label: `จัดการหมวดหมู่ (${effectiveCategories.length})` },
+    { id: 'logs', label: `ประวัติ LOG & กู้คืน (${activityLogs.length})` },
+    { id: 'settings', label: 'ตั้งค่าเว็บ & ทีมงาน' },
+  ];
+
+  const openWebsiteMenuView = (view: LivePageView) => {
+    setActiveTab('live');
+    setLivePageView(view);
+    setAdminMobileMenuOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const getDefaultCategoryForCurrentView = () => {
+    if (activeTab === 'live') {
+      if (livePageView === 'discography') return 'LYRICS';
+      if (livePageView === 'critic') return liveCriticTab;
+      if (livePageView === 'all_things') {
+        return liveAllThingsPageTab === 'ALL'
+          ? allThingsCategoryItems[0]?.id || 'HOW TO'
+          : liveAllThingsPageTab;
+      }
+    }
+    return 'THE LATEST';
+  };
+
+  const websiteNavItemClass =
+    'group relative inline-flex items-center px-2.5 xl:px-3 py-1.5 rounded-[8px] text-[11.5px] xl:text-[12.5px] font-medium tracking-wide uppercase text-[#18181B] hover:text-[#111111] transition-colors duration-500 whitespace-nowrap shrink-0 cursor-pointer';
 
   const renderSectionControlBar = (
     title: string,
@@ -936,132 +1136,283 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         )}
       </AnimatePresence>
 
-      {/* WEBSITE-MATCHED FLOATING TOP BAR (Identical architecture to src/components/Header.tsx) */}
-      <header className="sticky top-0 z-30 pt-2.5 sm:pt-3 px-3 sm:px-5 lg:px-6 xl:px-7 bg-gradient-to-b from-white via-white/95 to-transparent">
-        <div className="w-full rounded-[14px] border border-black/[0.08] bg-white/85 backdrop-blur-xl px-3.5 sm:px-5 lg:px-6 h-14 sm:h-[60px] flex items-center justify-between gap-3 shadow-[0_8px_28px_rgba(17,17,17,0.06)]">
-          {/* Left: Brand Logo + Navigation */}
-          <div className="flex items-center gap-4 lg:gap-6 min-w-0">
-            <button
-              type="button"
-              onClick={onBackToSite}
-              aria-label="กลับหน้าแรก PRIZE FOR DICE"
-              className="inline-flex items-center shrink-0 overflow-hidden h-10 w-[104px] sm:w-[116px] cursor-pointer"
+      {/* WEBSITE-MATCHED FLOATING TOP BAR (Identical 4 website menus + Studio Strip + Scroll-Down Fold) */}
+      <header
+        ref={adminHeaderRef}
+        aria-hidden={isAdminScrollFolded || undefined}
+        className="fixed top-2.5 sm:top-3 inset-x-0 z-30 w-full px-3 sm:px-5 lg:px-6 xl:px-7 pointer-events-none"
+      >
+        <motion.div
+          animate={isAdminScrollFolded ? { opacity: 0, y: -136 } : { opacity: 1, y: 0 }}
+          transition={{ duration: 0.38, ease: [0.16, 1, 0.3, 1] }}
+          className={isAdminScrollFolded ? 'pointer-events-none' : 'pointer-events-auto'}
+        >
+          {/* Row 1: Exact Public Website Menu Bar */}
+          <div
+            ref={adminBarRef}
+            className="w-full rounded-[14px] border border-black/[0.08] bg-white/88 backdrop-blur-xl px-3.5 sm:px-5 lg:px-6 h-14 sm:h-[60px] flex items-center justify-between gap-4 shadow-[0_8px_28px_rgba(17,17,17,0.06)]"
+          >
+            {/* Off-flow twin to detect intrinsic overflow width of the 4 website tabs */}
+            <div
+              ref={adminMeasureNavRef}
+              aria-hidden="true"
+              className="pointer-events-none fixed -top-[9999px] -left-[9999px] invisible flex items-center gap-1 whitespace-nowrap"
             >
-              <img
-                src="/assets/aistudio/PRIZEFORDICE_NEWLOGO_WT-Photoroom_4846ddb1.png"
-                alt="PRIZE FOR DICE"
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-cover object-center scale-[1.08]"
-              />
-            </button>
+              {websiteMenuItems.map((item) => (
+                <span key={item.id} className={websiteNavItemClass}>
+                  {item.label}
+                </span>
+              ))}
+            </div>
 
-            <nav aria-label="เมนูห้องแอดมิน" className="hidden lg:flex items-center gap-4 xl:gap-6">
-              {navTabs.map((tab) => {
-                const isActive = activeTab === tab.id;
+            {/* Left: Brand Logo + Real Website Menu Links */}
+            <div className="flex items-center gap-3 xl:gap-6 min-w-0">
+              <button
+                ref={adminLogoRef}
+                type="button"
+                onClick={() => openWebsiteMenuView('home')}
+                aria-label="หน้าแรกทั้งหมด (PRIZE FOR DICE | BLOG)"
+                className="inline-flex items-center shrink-0 overflow-hidden h-9 sm:h-10 w-[138px] sm:w-[154px] xl:w-[168px] rounded-[6px] transition-opacity duration-300 hover:opacity-75 cursor-pointer"
+              >
+                <img
+                  src="/assets/aistudio/PRIZEFORDICE_BLOG_NEWLOGO_BK_92fcc448.png"
+                  alt="PRIZE FOR DICE | BLOG"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover object-[50%_48.5%] scale-[1.18]"
+                />
+              </button>
+
+              {!isAdminNavFolded && (
+                <nav aria-label="เมนูหน้าเว็บไซต์ (โหมดแอดมิน)" className="flex items-center gap-0.5 xl:gap-1.5">
+                  {websiteMenuItems.map((item) => {
+                    const isActive = activeTab === 'live' && livePageView === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => openWebsiteMenuView(item.id)}
+                        aria-current={isActive ? 'page' : undefined}
+                        className={`${websiteNavItemClass} ${
+                          isActive ? 'bg-black/[0.08] font-semibold text-[#111111]' : ''
+                        }`}
+                      >
+                        {!isActive && (
+                          <span
+                            aria-hidden="true"
+                            className="pointer-events-none absolute left-2.5 right-2.5 bottom-0.5 h-[1.5px] rounded-full bg-[#111111] transition-all duration-700 ease-[cubic-bezier(0.12,1,0.24,1)] origin-left scale-x-0 opacity-0 group-hover:scale-x-100 group-hover:opacity-100"
+                          />
+                        )}
+                        <span className="relative z-10">{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </nav>
+              )}
+            </div>
+
+            {/* Right: Search + Write + Live Edit + View Site + Mobile Menu + Logout */}
+            <div ref={adminRightRef} className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('articles');
+                  setAdminMobileMenuOpen(false);
+                  window.setTimeout(() => adminSearchInputRef.current?.focus(), 140);
+                }}
+                aria-label="ค้นหาบทความในคลัง"
+                title="ค้นหาในคลังบทความ"
+                className={`w-9 h-9 inline-flex items-center justify-center rounded-[8px] border transition-colors cursor-pointer shrink-0 ${
+                  activeTab === 'articles'
+                    ? 'bg-[#111111] text-white border-[#111111]'
+                    : 'border-black/[0.08] bg-white text-[#18181B] hover:border-[#111111]'
+                }`}
+              >
+                <Search className="w-[15px] h-[15px]" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleOpenNewArticle(getDefaultCategoryForCurrentView())}
+                className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-[9px] bg-[#111111] hover:bg-[#7C3AED] text-white text-xs font-semibold active:scale-[0.97] transition-all cursor-pointer whitespace-nowrap"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>เขียนบทความใหม่</span>
+              </button>
+
+              {onEnterLiveEditor && (
+                <button
+                  type="button"
+                  onClick={onEnterLiveEditor}
+                  className="hidden xl:inline-flex items-center gap-1.5 px-3 py-2 rounded-[9px] border border-black/[0.1] bg-white hover:border-[#7C3AED] text-xs font-medium text-[#111111] hover:text-[#7C3AED] transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  <span>จิ้มแก้บนหน้าเว็บ</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={onBackToSite}
+                className="hidden md:inline-flex items-center gap-1.5 px-3 py-2 rounded-[9px] border border-black/[0.1] bg-white hover:border-[#111111] text-xs font-medium text-[#111111] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>ดูหน้าเว็บจริง</span>
+              </button>
+
+              {isAdminNavFolded && (
+                <button
+                  type="button"
+                  onClick={() => setAdminMobileMenuOpen((prev) => !prev)}
+                  aria-label={adminMobileMenuOpen ? 'ปิดเมนู' : 'เปิดเมนูหน้าเว็บไซต์'}
+                  aria-expanded={adminMobileMenuOpen}
+                  className="w-9 h-9 inline-flex items-center justify-center rounded-[8px] border border-black/[0.08] bg-white text-[#18181B] hover:border-[#111111] transition-colors cursor-pointer shrink-0"
+                >
+                  {adminMobileMenuOpen ? (
+                    <X className="w-[17px] h-[17px]" />
+                  ) : (
+                    <Menu className="w-[17px] h-[17px]" />
+                  )}
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => signOutAdmin()}
+                aria-label="ออกจากระบบ"
+                title={`ออกจากระบบ (${user.email || ''})`}
+                className="w-9 h-9 rounded-[8px] border border-black/[0.08] bg-white text-neutral-600 hover:text-red-600 hover:border-red-300 inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Row 2: Clean Compact Studio Utility Bar */}
+          <div className="mt-1.5 px-2 sm:px-4 rounded-[11px] bg-white/88 backdrop-blur-md border border-black/[0.06] flex items-center justify-between gap-4 overflow-x-auto no-scrollbar">
+            <div className="flex items-center gap-4 sm:gap-5">
+              {studioTabs.map((tab) => {
+                const isActive =
+                  tab.id === 'live'
+                    ? activeTab === 'live' && livePageView === 'home'
+                    : activeTab === tab.id;
                 return (
                   <button
                     key={tab.id}
                     type="button"
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`relative py-2 text-[12px] tracking-[0.02em] whitespace-nowrap transition-colors cursor-pointer ${
+                    onClick={() => {
+                      if (tab.id === 'live') {
+                        openWebsiteMenuView('home');
+                      } else {
+                        setActiveTab(tab.id);
+                        setAdminMobileMenuOpen(false);
+                      }
+                    }}
+                    className={`py-2 text-[11.5px] whitespace-nowrap border-b-2 transition-colors cursor-pointer shrink-0 ${
                       isActive
-                        ? 'text-[#111111] font-semibold'
-                        : 'text-[#18181B]/75 hover:text-[#7C3AED] font-medium'
+                        ? 'border-[#7C3AED] text-[#111111] font-semibold'
+                        : 'border-transparent text-neutral-500 hover:text-[#111111] font-medium'
                     }`}
                   >
                     {tab.label}
-                    <span
-                      aria-hidden="true"
-                      className={`absolute left-0 right-0 bottom-0 h-[1.5px] bg-[#111111] transition-transform duration-300 origin-left ${
-                        isActive ? 'scale-x-100' : 'scale-x-0'
-                      }`}
-                    />
                   </button>
                 );
               })}
-            </nav>
-          </div>
+            </div>
 
-          {/* Right: Actions */}
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => handleOpenNewArticle('THE LATEST')}
-              className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-[10px] bg-[#111111] hover:bg-[#7C3AED] text-white text-xs font-semibold active:scale-[0.97] transition-all cursor-pointer whitespace-nowrap"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>เขียนบทความใหม่</span>
-            </button>
-
-            {onEnterLiveEditor && (
+            {activeTab === 'live' && livePageView !== 'home' && (
               <button
                 type="button"
-                onClick={onEnterLiveEditor}
-                className="hidden xl:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] border border-black/[0.1] bg-white hover:border-[#7C3AED] text-xs font-medium text-[#111111] hover:text-[#7C3AED] transition-colors cursor-pointer whitespace-nowrap"
+                onClick={() => openWebsiteMenuView('home')}
+                className="hidden sm:inline-flex items-center gap-1 py-1.5 text-[11px] font-medium text-[#7C3AED] hover:text-[#111111] whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <Pencil className="w-3.5 h-3.5" />
-                <span>จิ้มแก้บนหน้าเว็บ</span>
+                <ArrowLeft className="w-3 h-3" />
+                <span>ดูหน้าแรกทั้งหมด</span>
               </button>
             )}
-
-            <button
-              type="button"
-              onClick={onBackToSite}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] border border-black/[0.1] bg-white hover:border-[#111111] text-xs font-medium text-[#111111] transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-              <span>ดูหน้าเว็บจริง</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => signOutAdmin()}
-              aria-label="ออกจากระบบ"
-              title={`ออกจากระบบ (${user.email || ''})`}
-              className="w-9 h-9 rounded-[10px] border border-black/[0.1] text-neutral-600 hover:text-red-600 hover:border-red-300 inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-            </button>
           </div>
-        </div>
 
-        {/* Mobile/Tablet Tab Strip */}
-        <div className="lg:hidden mt-2 flex items-center gap-4 overflow-x-auto no-scrollbar border-b border-neutral-200 px-1">
-          {navTabs.map((tab) => {
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`py-2.5 text-xs whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
-                  isActive
-                    ? 'border-[#111111] text-[#111111] font-semibold'
-                    : 'border-transparent text-neutral-500 font-medium'
-                }`}
+          {/* Responsive Hamburger Drawer when top nav links fold */}
+          <AnimatePresence>
+            {isAdminNavFolded && adminMobileMenuOpen && (
+              <motion.nav
+                key="admin-collapsed-menu"
+                aria-label="เมนูหน้าเว็บไซต์ที่พับเก็บ"
+                initial={{ opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.35, ease: [0.12, 1, 0.24, 1] }}
+                className="w-full sm:w-[340px] sm:ml-auto mt-2 rounded-[14px] bg-white/95 backdrop-blur-xl border border-black/[0.08] shadow-[0_14px_36px_rgba(17,17,17,0.1)] p-2.5 flex flex-col gap-1"
               >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
+                <button
+                  type="button"
+                  onClick={() => openWebsiteMenuView('home')}
+                  className={`px-4 py-2.5 rounded-[8px] text-left text-xs uppercase tracking-wide transition-colors cursor-pointer ${
+                    activeTab === 'live' && livePageView === 'home'
+                      ? 'bg-black/[0.08] font-semibold text-[#111111]'
+                      : 'font-medium text-[#18181B] hover:bg-black/[0.05]'
+                  }`}
+                >
+                  หน้าแรกเว็บทั้งหมด (Overview)
+                </button>
+                {websiteMenuItems.map((item) => {
+                  const active = activeTab === 'live' && livePageView === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => openWebsiteMenuView(item.id)}
+                      className={`px-4 py-2.5 rounded-[8px] text-left text-sm uppercase tracking-wide transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-black/[0.08] font-semibold text-[#111111]'
+                          : 'font-medium text-[#18181B] hover:bg-black/[0.05]'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+                <div className="mt-1 pt-2 border-t border-black/[0.07] flex items-center justify-between gap-2 px-2">
+                  {onEnterLiveEditor && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAdminMobileMenuOpen(false);
+                        onEnterLiveEditor();
+                      }}
+                      className="text-xs font-medium text-[#7C3AED] hover:underline cursor-pointer"
+                    >
+                      จิ้มแก้บนหน้าเว็บ
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={onBackToSite}
+                    className="text-xs font-medium text-neutral-600 hover:text-[#111111] cursor-pointer"
+                  >
+                    ดูหน้าเว็บจริง
+                  </button>
+                </div>
+              </motion.nav>
+            )}
+          </AnimatePresence>
+        </motion.div>
       </header>
 
       {/* MAIN WORKSPACE */}
-      <main className="w-full">
+      <main className="w-full pt-[112px] sm:pt-[122px]">
         <AnimatePresence mode="wait">
           <motion.div
-            key={activeTab}
+            key={`${activeTab}-${activeTab === 'live' ? livePageView : 'panel'}`}
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
           >
             {/* ====================================================================
-                TAB 1: LIVE WEBSITE MIRROR & DIRECT VISUAL EDITOR
-                (Mirrors every real section of PRIZE FOR DICE with click-to-edit)
+                TAB 1: LIVE WEBSITE MIRROR & FOCUSED MENU PAGE VIEWS
+                (Mirrors every real menu & section of PRIZE FOR DICE with click-to-edit)
                ==================================================================== */}
-            {activeTab === 'live' && (
+            {activeTab === 'live' && livePageView === 'home' && (
               <div className="pt-5 sm:pt-7 pb-16 space-y-12">
                 {/* SECTION 1: HERO LEAD + 2x2 LATEST GRID */}
                 <section className="w-full px-3 sm:px-5 lg:px-6 xl:px-7">
@@ -1644,6 +1995,576 @@ export const AdminPage: React.FC<AdminPageProps> = ({
             )}
 
             {/* ====================================================================
+                REAL WEBSITE MENU VIEW: THE LATEST
+               ==================================================================== */}
+            {activeTab === 'live' && livePageView === 'latest' && (
+              <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-6 sm:py-8 space-y-10">
+                <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-neutral-200 pb-6">
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-medium uppercase tracking-[0.16em] text-neutral-500">
+                      PRIZE FOR DICE · {settingsDraft.navStoryLabel || 'THE LATEST'}
+                    </div>
+                    <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#111111]">
+                      {settingsDraft.latestHeading || 'THE LATEST'}
+                    </h1>
+                    <p className="text-xs sm:text-sm text-neutral-500">
+                      จำลองหน้าเมนู {settingsDraft.navStoryLabel || 'THE LATEST'} แบบเดียวกับหน้าเว็บจริง — กดที่การ์ดใดก็ได้เพื่อแก้ไขทันที
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenNewArticle('THE LATEST')}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] bg-[#111111] hover:bg-[#7C3AED] text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>เพิ่มข่าว {settingsDraft.navStoryLabel}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleOpenNewArticle('THE STORY')}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] border border-black/[0.1] hover:border-[#7C3AED] text-xs font-medium text-[#111111] hover:text-[#7C3AED] transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>เพิ่มเรื่องราว THE STORY</span>
+                    </button>
+                  </div>
+                </div>
+
+                {renderSectionControlBar(
+                  `${settingsDraft.latestHeading} (${liveSections.latestAll.length} บทความ)`,
+                  settingsDraft.showLatestSection,
+                  () =>
+                    persistSettings(
+                      { ...settingsDraft, showLatestSection: !settingsDraft.showLatestSection },
+                      `${!settingsDraft.showLatestSection ? 'เปิด' : 'ซ่อน'}หมวด THE LATEST`
+                    ),
+                  'THE LATEST',
+                  'เพิ่มบทความ THE LATEST'
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-6 gap-y-10">
+                  {liveSections.latestAll.map((post) => (
+                    <article key={post.id} className="group flex flex-col justify-between">
+                      <div>
+                        <div className="relative aspect-[4/3.1] w-full rounded-[24px] overflow-hidden isolate bg-neutral-100">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEditArticle(post)}
+                            className="w-full h-full block cursor-pointer"
+                          >
+                            <EditorialArtwork
+                              image={post.image}
+                              alt={post.title}
+                              className="transition-transform duration-[1400ms] ease-out group-hover:scale-[1.05]"
+                            />
+                          </button>
+                          <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEditArticle(post)}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-[9px] bg-white/95 text-[#111111] hover:bg-[#7C3AED] hover:text-white text-[11px] font-semibold shadow-md transition-colors cursor-pointer"
+                            >
+                              <Pencil className="w-3 h-3" />
+                              <span>แก้ไข</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleCopyArticleLink(post.id)}
+                              title={getArticleShareUrl(post.id)}
+                              className="w-7 h-7 rounded-[9px] bg-white/95 text-neutral-700 hover:text-[#7C3AED] inline-flex items-center justify-center shadow-md cursor-pointer"
+                            >
+                              {copiedId === post.id ? (
+                                <Check className="w-3 h-3 text-emerald-600" />
+                              ) : (
+                                <Copy className="w-3 h-3" />
+                              )}
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] text-neutral-500">
+                          <span className="font-semibold text-[#111111] uppercase tracking-[0.04em]">
+                            {getCategoryDisplayLabel(post.category, effectiveCategories)}
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span className="tabular-nums">{post.date}</span>
+                          {post.status === 'draft' && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="text-amber-700 font-medium">ฉบับร่าง</span>
+                            </>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEditArticle(post)}
+                          className="mt-1.5 text-left w-full cursor-pointer"
+                        >
+                          <h2 className="text-[17px] font-bold text-[#111111] group-hover:text-[#7C3AED] transition-colors leading-[1.4] line-clamp-2">
+                            <SequentialUnderlineText text={post.title} />
+                          </h2>
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+
+                {liveSections.storiesAll.length > 0 && (
+                  <div className="pt-8 border-t border-neutral-200 space-y-5">
+                    {renderSectionControlBar(
+                      `THE STORY (${liveSections.storiesAll.length} บทความ)`,
+                      settingsDraft.showStorySection,
+                      () =>
+                        persistSettings(
+                          { ...settingsDraft, showStorySection: !settingsDraft.showStorySection },
+                          `${!settingsDraft.showStorySection ? 'เปิด' : 'ซ่อน'}หมวด THE STORY`
+                        ),
+                      'THE STORY',
+                      'เพิ่มเรื่องราว THE STORY'
+                    )}
+                    <div className="divide-y divide-neutral-200 border-b border-neutral-200">
+                      {liveSections.storiesAll.map((story) => (
+                        <div
+                          key={story.id}
+                          className="py-4 flex items-center justify-between gap-4 group"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEditArticle(story)}
+                            className="flex-1 text-left space-y-1 cursor-pointer"
+                          >
+                            <h3 className="text-base font-semibold text-[#111111] group-hover:text-[#7C3AED] transition-colors">
+                              <SequentialUnderlineText text={story.title} />
+                            </h3>
+                            <div className="text-xs text-neutral-500">
+                              {story.author} · {story.date}
+                              {story.status === 'draft' ? ' · ฉบับร่าง' : ''}
+                            </div>
+                          </button>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEditArticle(story)}
+                              className="px-3.5 py-1.5 rounded-[9px] bg-[#111111] hover:bg-[#7C3AED] text-white text-xs font-medium cursor-pointer"
+                            >
+                              แก้ไข
+                            </button>
+                            <div className="w-24 aspect-[4/3] rounded-[12px] overflow-hidden bg-neutral-100">
+                              <EditorialArtwork image={story.image} alt={story.title} />
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ====================================================================
+                REAL WEBSITE MENU VIEW: DISCOGRAPHY & LYRICS
+               ==================================================================== */}
+            {activeTab === 'live' && livePageView === 'discography' && (
+              <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-6 sm:py-8 space-y-8">
+                <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-neutral-200 pb-6">
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-medium uppercase tracking-[0.16em] text-neutral-500">
+                      PRIZE FOR DICE · DISCOGRAPHY &amp; LYRICS
+                    </div>
+                    <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#111111]">
+                      {settingsDraft.lyricsHeading || 'DISCOGRAPHY & LYRICS'}
+                    </h1>
+                    <p className="text-xs sm:text-sm text-neutral-500">
+                      หน้าจัดการผลงานเพลงและคำแปลทั้งหมด ({liveSections.lyrics.length} ผลงาน) เหมือนหน้าเว็บ Discography จริง
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenNewArticle('LYRICS')}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] bg-[#111111] hover:bg-[#7C3AED] text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap self-start md:self-auto"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>เพิ่มเพลง &amp; คำแปลใหม่</span>
+                  </button>
+                </div>
+
+                {renderSectionControlBar(
+                  settingsDraft.lyricsHeading,
+                  settingsDraft.showLyricsSection,
+                  () =>
+                    persistSettings(
+                      { ...settingsDraft, showLyricsSection: !settingsDraft.showLyricsSection },
+                      `${!settingsDraft.showLyricsSection ? 'เปิด' : 'ซ่อน'}หมวด Discography & Lyrics`
+                    ),
+                  'LYRICS',
+                  'เพิ่มเพลง & คำแปลใหม่'
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8">
+                  {liveSections.lyrics.map((track) => (
+                    <article
+                      key={track.id}
+                      className="group relative aspect-[3/4] rounded-[28px] overflow-hidden isolate bg-[#18181B]"
+                    >
+                      <EditorialArtwork
+                        image={track.image}
+                        alt={track.title}
+                        darkSurface
+                        className="transition-transform duration-[1600ms] ease-out group-hover:scale-[1.06]"
+                      />
+                      <div
+                        aria-hidden="true"
+                        className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-transparent"
+                      />
+                      <div className="absolute top-4 right-4 z-20 flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEditArticle(track)}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-[9px] bg-white/95 text-[#111111] hover:bg-[#7C3AED] hover:text-white text-[11px] font-semibold cursor-pointer"
+                        >
+                          <Pencil className="w-3 h-3" />
+                          <span>แก้ไข</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyArticleLink(track.id)}
+                          title={getArticleShareUrl(track.id)}
+                          className="w-8 h-8 rounded-[9px] bg-black/55 backdrop-blur-md text-white hover:bg-[#7C3AED] inline-flex items-center justify-center cursor-pointer"
+                        >
+                          {copiedId === track.id ? (
+                            <Check className="w-3.5 h-3.5" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEditArticle(track)}
+                        className="relative z-10 h-full w-full flex flex-col justify-end p-6 sm:p-7 text-left space-y-2 cursor-pointer"
+                      >
+                        <span className="text-[10.5px] font-medium uppercase tracking-[0.14em] text-white/75">
+                          {getCategoryDisplayLabel(track.category, effectiveCategories)}
+                          {track.status === 'draft' ? ' · ฉบับร่าง' : ''}
+                        </span>
+                        <h2 className="text-xl font-bold text-white leading-[1.35]">
+                          <SequentialUnderlineText text={track.title} />
+                        </h2>
+                        <div className="text-xs text-white/75 tabular-nums">
+                          {track.author} · {track.date}
+                        </div>
+                      </button>
+                    </article>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* ====================================================================
+                REAL WEBSITE MENU VIEW: THE CRITIC & INTERVIEW
+               ==================================================================== */}
+            {activeTab === 'live' && livePageView === 'critic' && (
+              <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-6 sm:py-8 space-y-8">
+                <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-neutral-200 pb-6">
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-medium uppercase tracking-[0.16em] text-neutral-500">
+                      PRIZE FOR DICE · EDITORIAL &amp; INTERVIEW
+                    </div>
+                    <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#111111]">
+                      {settingsDraft.criticHeading || 'THE CRITIC & INTERVIEW'}
+                    </h1>
+                    <p className="text-xs sm:text-sm text-neutral-500">
+                      สลับแท็บ THE CRITIC / THE INTERVIEW และกดแก้ไขบทความในหน้านี้ได้ทันที
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {(['THE CRITIC', 'THE INTERVIEW'] as const).map((tab) => (
+                      <button
+                        key={tab}
+                        type="button"
+                        onClick={() => setLiveCriticTab(tab)}
+                        className={`px-4 py-2 rounded-[10px] text-xs font-semibold uppercase cursor-pointer transition-colors ${
+                          liveCriticTab === tab
+                            ? 'bg-[#111111] text-white'
+                            : 'bg-neutral-100 text-neutral-600 hover:text-[#111111]'
+                        }`}
+                      >
+                        {getCategoryDisplayLabel(tab, effectiveCategories)}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => handleOpenNewArticle(liveCriticTab)}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>เพิ่มใน {liveCriticTab}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {renderSectionControlBar(
+                  `${settingsDraft.criticHeading} · ${liveCriticTab} (${liveSections.criticPageItems.length} บทความ)`,
+                  settingsDraft.showCriticSection,
+                  () =>
+                    persistSettings(
+                      { ...settingsDraft, showCriticSection: !settingsDraft.showCriticSection },
+                      `${!settingsDraft.showCriticSection ? 'เปิด' : 'ซ่อน'}หมวด THE CRITIC & INTERVIEW`
+                    ),
+                  liveCriticTab,
+                  `เพิ่มบทความใน ${liveCriticTab}`
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-10">
+                  {liveSections.criticPageItems.map((item) => (
+                    <article key={item.id} className="group flex flex-col justify-between">
+                      <div>
+                        <div className="relative aspect-[4/3.1] w-full rounded-[24px] overflow-hidden isolate bg-neutral-100">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEditArticle(item)}
+                            className="w-full h-full block cursor-pointer"
+                          >
+                            <EditorialArtwork
+                              image={item.image}
+                              alt={item.title}
+                              className="transition-transform duration-[1400ms] ease-out group-hover:scale-[1.05]"
+                            />
+                          </button>
+                          <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEditArticle(item)}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-[9px] bg-white/95 text-[#111111] hover:bg-[#7C3AED] hover:text-white text-[11px] font-semibold shadow-md transition-colors cursor-pointer"
+                            >
+                              <Pencil className="w-3 h-3" />
+                              <span>แก้ไข</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleCopyArticleLink(item.id)}
+                              title={getArticleShareUrl(item.id)}
+                              className="w-7 h-7 rounded-[9px] bg-white/95 text-neutral-700 hover:text-[#7C3AED] inline-flex items-center justify-center shadow-md cursor-pointer"
+                            >
+                              {copiedId === item.id ? (
+                                <Check className="w-3 h-3 text-emerald-600" />
+                              ) : (
+                                <Copy className="w-3 h-3" />
+                              )}
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] text-neutral-500">
+                          <span className="font-semibold text-[#111111] uppercase tracking-[0.04em]">
+                            {getCategoryDisplayLabel(item.category, effectiveCategories)}
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span className="tabular-nums">{item.date}</span>
+                          {item.status === 'draft' && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="text-amber-700 font-medium">ฉบับร่าง</span>
+                            </>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEditArticle(item)}
+                          className="mt-1.5 text-left w-full cursor-pointer"
+                        >
+                          <h2 className="text-lg font-bold text-[#111111] group-hover:text-[#7C3AED] transition-colors leading-[1.4]">
+                            <SequentialUnderlineText text={item.title} />
+                          </h2>
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* ====================================================================
+                REAL WEBSITE MENU VIEW: ALL THINGS DICE
+               ==================================================================== */}
+            {activeTab === 'live' && livePageView === 'all_things' && (
+              <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-6 sm:py-8 space-y-8">
+                <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-neutral-200 pb-6">
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-medium uppercase tracking-[0.16em] text-neutral-500">
+                      PRIZE FOR DICE · SPECIAL SERIES
+                    </div>
+                    <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#111111]">
+                      {settingsDraft.allThingsHeading || 'ALL THINGS DICE'}
+                    </h1>
+                    <p className="text-xs sm:text-sm text-neutral-500">
+                      เลือกดูตามหมวดหมู่หรือกดจัดการหมวดหมู่เพื่อเพิ่ม/เปลี่ยนชื่อ/ลบหมวดหมู่ใน ALL THINGS DICE ได้ทันที
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('categories')}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] border border-black/[0.1] hover:border-[#7C3AED] text-xs font-medium hover:text-[#7C3AED] cursor-pointer whitespace-nowrap"
+                    >
+                      <FolderPlus className="w-3.5 h-3.5" />
+                      <span>เพิ่ม/เปลี่ยนชื่อ/ลบหมวดหมู่</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleOpenNewArticle(
+                          liveAllThingsPageTab === 'ALL'
+                            ? allThingsCategoryItems[0]?.id || 'HOW TO'
+                            : liveAllThingsPageTab
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] bg-[#111111] hover:bg-[#7C3AED] text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>เพิ่มบทความใหม่</span>
+                    </button>
+                  </div>
+                </div>
+
+                {renderSectionControlBar(
+                  `${settingsDraft.allThingsHeading} (${liveSections.allThingsPageItems.length} บทความ)`,
+                  settingsDraft.showAllThingsSection,
+                  () =>
+                    persistSettings(
+                      { ...settingsDraft, showAllThingsSection: !settingsDraft.showAllThingsSection },
+                      `${!settingsDraft.showAllThingsSection ? 'เปิด' : 'ซ่อน'}หมวด ALL THINGS DICE`
+                    ),
+                  liveAllThingsPageTab === 'ALL'
+                    ? allThingsCategoryItems[0]?.id || 'HOW TO'
+                    : liveAllThingsPageTab,
+                  'เพิ่มบทความในหมวดนี้'
+                )}
+
+                {/* Dynamic Category Tabs matching AllThingsDicePage */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setLiveAllThingsPageTab('ALL')}
+                    className={`px-4 py-2 rounded-[10px] text-xs uppercase font-semibold transition-colors cursor-pointer ${
+                      liveAllThingsPageTab === 'ALL'
+                        ? 'bg-[#111111] text-white'
+                        : 'bg-neutral-100 text-neutral-600 hover:text-[#111111]'
+                    }`}
+                  >
+                    ทั้งหมด
+                  </button>
+                  {allThingsCategoryItems.map((cat) => (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => setLiveAllThingsPageTab(cat.id)}
+                      className={`px-4 py-2 rounded-[10px] text-xs uppercase font-semibold transition-colors cursor-pointer ${
+                        liveAllThingsPageTab === cat.id
+                          ? 'bg-[#111111] text-white'
+                          : 'bg-neutral-100 text-neutral-600 hover:text-[#111111]'
+                      }`}
+                    >
+                      {cat.label}
+                    </button>
+                  ))}
+                </div>
+
+                {liveSections.allThingsPageItems.length === 0 ? (
+                  <div className="py-16 text-center space-y-4 border border-dashed border-neutral-200 rounded-[24px]">
+                    <p className="text-sm text-neutral-600">ยังไม่มีบทความในหมวดหมู่นี้</p>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleOpenNewArticle(
+                          liveAllThingsPageTab === 'ALL'
+                            ? allThingsCategoryItems[0]?.id || 'HOW TO'
+                            : liveAllThingsPageTab
+                        )
+                      }
+                      className="px-4 py-2 rounded-[10px] bg-[#111111] hover:bg-[#7C3AED] text-white text-xs font-semibold cursor-pointer"
+                    >
+                      เขียนบทความแรกในหมวดนี้
+                    </button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-10">
+                    {liveSections.allThingsPageItems.map((item) => (
+                      <article key={item.id} className="group flex flex-col justify-between">
+                        <div>
+                          <div className="relative aspect-[4/3.1] w-full rounded-[24px] overflow-hidden isolate bg-neutral-100">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEditArticle(item)}
+                              className="w-full h-full block cursor-pointer"
+                            >
+                              <EditorialArtwork
+                                image={item.image}
+                                alt={item.title}
+                                className="transition-transform duration-[1400ms] ease-out group-hover:scale-[1.05]"
+                              />
+                            </button>
+                            <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEditArticle(item)}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-[9px] bg-white/95 text-[#111111] hover:bg-[#7C3AED] hover:text-white text-[11px] font-semibold shadow-md transition-colors cursor-pointer"
+                              >
+                                <Pencil className="w-3 h-3" />
+                                <span>แก้ไข</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleCopyArticleLink(item.id)}
+                                title={getArticleShareUrl(item.id)}
+                                className="w-7 h-7 rounded-[9px] bg-white/95 text-neutral-700 hover:text-[#7C3AED] inline-flex items-center justify-center shadow-md cursor-pointer"
+                              >
+                                {copiedId === item.id ? (
+                                  <Check className="w-3 h-3 text-emerald-600" />
+                                ) : (
+                                  <Copy className="w-3 h-3" />
+                                )}
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] text-neutral-500">
+                            <span className="font-semibold text-[#111111] uppercase tracking-[0.04em]">
+                              {getCategoryDisplayLabel(item.category, effectiveCategories)}
+                            </span>
+                            <span aria-hidden="true">·</span>
+                            <span className="tabular-nums">{item.date}</span>
+                            {item.status === 'draft' && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span className="text-amber-700 font-medium">ฉบับร่าง</span>
+                              </>
+                            )}
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEditArticle(item)}
+                            className="mt-1.5 text-left w-full cursor-pointer"
+                          >
+                            <h2 className="text-lg font-bold text-[#111111] group-hover:text-[#7C3AED] transition-colors leading-[1.4]">
+                              <SequentialUnderlineText text={item.title} />
+                            </h2>
+                          </button>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ====================================================================
                 TAB 2: ALL ARTICLES EDITORIAL GALLERY
                ==================================================================== */}
             {activeTab === 'articles' && (
@@ -1683,6 +2604,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     <div className="relative flex-1 max-w-md">
                       <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                       <input
+                        ref={adminSearchInputRef}
                         type="text"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}

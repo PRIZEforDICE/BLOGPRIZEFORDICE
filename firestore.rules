@@ -124,7 +124,7 @@ service cloud.firestore {
           'id', 'title', 'category', 'status', 'author', 'date', 'readTime',
           'image', 'inlineImage', 'inlineCaption', 'heroBgText', 'leadHeading',
           'excerpt', 'body', 'callouts', 'bulletHighlights',
-          'originalLyrics', 'thaiLyrics', 'tags', 'sortOrder',
+          'originalLyrics', 'thaiLyrics', 'tags', 'translations', 'sortOrder',
           'ownerUid', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.id) && data.id == docId
@@ -147,6 +147,7 @@ service cloud.firestore {
         && (!('originalLyrics' in data) || (data.originalLyrics is list && data.originalLyrics.size() <= 30 && (data.originalLyrics.size() == 0 || data.originalLyrics[0] is map)))
         && (!('thaiLyrics' in data) || (data.thaiLyrics is list && data.thaiLyrics.size() <= 30 && (data.thaiLyrics.size() == 0 || data.thaiLyrics[0] is map)))
         && (!('tags' in data) || (data.tags is list && data.tags.size() <= 10 && (data.tags.size() == 0 || data.tags[0] is string)))
+        && (!('translations' in data) || (data.translations is map && data.translations.keys().size() <= 5))
         && (!('sortOrder' in data) || data.sortOrder is number)
         && isValidId(data.ownerUid)
         && data.createdAt is timestamp

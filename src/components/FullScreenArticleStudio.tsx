@@ -123,12 +123,14 @@ export const FullScreenArticleStudio: React.FC<FullScreenArticleStudioProps> = (
           </button>
 
           <div className="hidden md:flex items-center gap-2.5 min-w-0">
-            <img
-              src="/assets/aistudio/PRIZEFORDICE_NEWLOGO_WT-Photoroom_4846ddb1.png"
-              alt="PRIZE FOR DICE"
-              referrerPolicy="no-referrer"
-              className="h-7 w-[82px] object-cover object-center shrink-0"
-            />
+            <div className="h-7 w-[116px] overflow-hidden shrink-0">
+              <img
+                src="/assets/aistudio/PRIZEFORDICE_BLOG_NEWLOGO_BK_92fcc448.png"
+                alt="PRIZE FOR DICE | BLOG"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover object-[50%_48.5%] scale-[1.18]"
+              />
+            </div>
             <span className="text-neutral-300" aria-hidden="true">/</span>
             <span className="text-xs font-semibold text-[#111111] truncate max-w-[220px] xl:max-w-[320px]">
               {liveDraft.title.trim() || (isNew ? 'เขียนบทความใหม่' : 'แก้ไขบทความ')}
@@ -349,17 +351,20 @@ export const FullScreenArticleStudio: React.FC<FullScreenArticleStudioProps> = (
                 <div className="sticky top-0 z-30 px-3 sm:px-5 pt-2.5 pb-1.5 bg-gradient-to-b from-white/90 to-transparent pointer-events-none">
                   <div className="w-full rounded-[14px] border border-black/[0.08] bg-white/85 backdrop-blur-xl px-4 h-13 flex items-center justify-between gap-4 shadow-[0_6px_22px_rgba(17,17,17,0.05)]">
                     <div className="flex items-center gap-5 min-w-0">
-                      <img
-                        src="/assets/aistudio/PRIZEFORDICE_NEWLOGO_WT-Photoroom_4846ddb1.png"
-                        alt="PRIZE FOR DICE"
-                        referrerPolicy="no-referrer"
-                        className="h-8 w-[96px] object-cover object-center shrink-0"
-                      />
+                      <div className="h-8 w-[132px] overflow-hidden shrink-0">
+                        <img
+                          src="/assets/aistudio/PRIZEFORDICE_BLOG_NEWLOGO_BK_92fcc448.png"
+                          alt="PRIZE FOR DICE | BLOG"
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover object-[50%_48.5%] scale-[1.18]"
+                        />
+                      </div>
                       {previewViewport === 'desktop' && (
-                        <div className="hidden xl:flex items-center gap-4 text-[11px] font-medium tracking-wide uppercase text-[#18181B]">
+                        <div className="hidden xl:flex items-center gap-3 text-[10.5px] font-medium tracking-wide uppercase text-[#18181B]">
                           <span>{siteSettings.navStoryLabel}</span>
                           <span>DISCOGRAPHY &amp; LYRICS</span>
                           <span>THE CRITIC &amp; INTERVIEW</span>
+                          <span>ALL THINGS DICE</span>
                         </div>
                       )}
                     </div>

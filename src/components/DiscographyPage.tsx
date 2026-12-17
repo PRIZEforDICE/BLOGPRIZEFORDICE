@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowRight, Plus } from 'lucide-react';
 import { motion } from 'motion/react';
 import { EditorialEntry } from '../data/candycloverData';
+import { getUiCopy, SiteLanguage } from '../i18n/translations';
 import { EditorialArtwork } from './EditorialArtwork';
 import { AdminCardOverlay } from './InlineEditControls';
 import { SequentialUnderlineText } from './SequentialUnderlineText';
@@ -9,6 +10,7 @@ import { useTouchBlogSelect } from '../hooks/useTouchBlogSelect';
 
 interface DiscographyPageProps {
   items: EditorialEntry[];
+  lang?: SiteLanguage;
   onSelectEntry: (entry: EditorialEntry) => void;
   editMode?: boolean;
   onEditArticle?: (entry: EditorialEntry) => void;
@@ -17,11 +19,13 @@ interface DiscographyPageProps {
 
 export const DiscographyPage: React.FC<DiscographyPageProps> = ({
   items,
+  lang = 'th',
   onSelectEntry,
   editMode = false,
   onEditArticle,
   onAddTrack,
 }) => {
+  const ui = getUiCopy(lang);
   const { armedId, handlePointerDown, handleKeyDown, handleActivate } =
     useTouchBlogSelect(onSelectEntry);
 
@@ -39,7 +43,7 @@ export const DiscographyPage: React.FC<DiscographyPageProps> = ({
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] bg-[#111111] text-white text-xs font-medium hover:bg-[#7C3AED] active:scale-[0.97] transition-all duration-500 cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>เพิ่มเพลง</span>
+              <span>{ui.addTrack}</span>
             </button>
           </div>
         )}
@@ -88,7 +92,7 @@ export const DiscographyPage: React.FC<DiscographyPageProps> = ({
               </h2>
 
               <span className="mt-2 inline-flex items-center gap-1.5 text-[12px] sm:text-[13px] font-medium text-neutral-500 group-hover:text-[#111111] group-data-[armed=true]:text-[#111111] transition-colors duration-700 w-fit">
-                <span>Read More</span>
+                <span>{ui.readMore}</span>
                 <ArrowRight
                   className="w-3.5 h-3.5 transition-transform duration-700 ease-[cubic-bezier(0.12,1,0.24,1)] group-hover:translate-x-1 group-data-[armed=true]:translate-x-1"
                   aria-hidden="true"

@@ -3,8 +3,12 @@ import { ArrowLeft, ArrowRight, Check, Pencil, Share2 } from 'lucide-react';
 import { motion, useScroll, useSpring, useTransform } from 'motion/react';
 import { EditorialEntry } from '../data/candycloverData';
 import {
+  getUiCopy,
+  localizeCategoryLabel,
+  SiteLanguage,
+} from '../i18n/translations';
+import {
   getArticleShareUrl,
-  getCategoryDisplayLabel,
   SiteCategoryItem,
 } from '../types/cms';
 import { EditorialArtwork } from './EditorialArtwork';
@@ -16,6 +20,7 @@ interface ArticlePageProps {
   entry: EditorialEntry;
   relatedEntries: EditorialEntry[];
   categories?: SiteCategoryItem[];
+  lang?: SiteLanguage;
   defaultPhotoCredit?: string;
   isAdmin?: boolean;
   previewMode?: boolean;
@@ -29,14 +34,17 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
   entry,
   relatedEntries,
   categories,
+  lang = 'th',
   defaultPhotoCredit = 'Cr. DICE / PRIZE FOR DICE',
   isAdmin = false,
   previewMode = false,
   onEditArticle,
   onBack,
-  backLabel = 'กลับหน้าหลัก',
+  backLabel,
   onSelectEntry,
 }) => {
+  const ui = getUiCopy(lang);
+  const resolvedBackLabel = backLabel || ui.backToHome;
   const [copied, setCopied] = useState(false);
   const [heroLoaded, setHeroLoaded] = useState(false);
   const heroSectionRef = useRef<HTMLElement | null>(null);
@@ -130,7 +138,7 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
             transition={{ duration: 1.5, delay: 0.14, ease: [0.12, 1, 0.24, 1] }}
             className="text-xs font-medium tracking-[0.2em] uppercase text-white/80"
           >
-            {getCategoryDisplayLabel(entry.category, categories)}
+            {localizeCategoryLabel(entry.category, categories, lang)}
           </motion.span>
 
           <motion.h1
@@ -164,7 +172,7 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
             onClick={() =>
               document.getElementById('article-body')?.scrollIntoView({ behavior: 'smooth' })
             }
-            aria-label="เลื่อนลงเพื่ออ่านเนื้อหา"
+            aria-label={ui.scrollDownAria}
             className="absolute bottom-7 left-1/2 -translate-x-1/2 z-10 w-6 h-10 rounded-full border border-white/75 flex justify-center pt-2 hover:border-white transition-colors cursor-pointer"
             style={{
               opacity: titleOpacity,
@@ -182,7 +190,7 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
           className="group absolute bottom-6 left-4 sm:left-8 z-20 inline-flex items-center gap-2 px-4 py-2.5 rounded-[10px] bg-black/50 backdrop-blur-md hover:bg-black/80 border border-white/25 text-xs font-medium text-white active:scale-[0.97] transition-all duration-500 cursor-pointer"
         >
           <ArrowLeft className="w-3.5 h-3.5 transition-transform duration-500 group-hover:-translate-x-0.5" />
-          <span>{backLabel}</span>
+          <span>{resolvedBackLabel}</span>
         </button>
 
         {isAdmin && onEditArticle && !previewMode && (
@@ -192,7 +200,7 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
             className="absolute bottom-6 right-4 sm:right-8 z-20 inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[10px] bg-[#111111]/90 hover:bg-[#7C3AED] border border-white/20 text-white text-xs font-medium shadow-lg active:scale-[0.97] transition-all duration-500 cursor-pointer"
           >
             <Pencil className="w-3.5 h-3.5" />
-            <span>แก้ไขบทความนี้</span>
+            <span>{ui.editThisArticle}</span>
           </button>
         )}
 
@@ -200,7 +208,7 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
         <button
           type="button"
           onClick={handleShare}
-          aria-label="แชร์บทความ"
+          aria-label={ui.shareArticle}
           className={`${
             previewMode ? 'absolute bottom-6 right-5 sm:right-8 z-20' : 'fixed bottom-6 right-5 sm:right-8 z-40'
           } inline-flex items-center justify-center w-11 h-11 rounded-[12px] bg-[#111111] hover:bg-[#7C3AED] text-white border border-white/15 shadow-lg active:scale-[0.95] transition-all duration-500 cursor-pointer`}
@@ -240,7 +248,7 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
               {entry.originalLyrics && (
                 <div className="p-5 rounded-lg bg-[#FAF8FF] border border-purple-100 space-y-4">
                   <div className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
-                    Song Info / Lyrics
+                    {ui.songInfoHeading}
                   </div>
                   {entry.originalLyrics.map((block, idx) => (
                     <div key={idx} className="space-y-1.5">
@@ -258,7 +266,7 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
               {entry.thaiLyrics && (
                 <div className="p-5 rounded-lg bg-[#FAF8FF] border border-purple-100 space-y-4">
                   <div className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
-                    เรื่องราวและโน้ตเพลง (PRIZE FOR DICE)
+                    {ui.linerNotesHeading}
                   </div>
                   {entry.thaiLyrics.map((block, idx) => (
                     <div key={idx} className="space-y-1.5">
@@ -342,7 +350,7 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
               className="group inline-flex items-center gap-2 px-4 py-2.5 rounded-[10px] bg-white border border-neutral-200 hover:border-[#111111] hover:bg-neutral-50 text-xs font-medium text-[#111111] active:scale-[0.97] transition-all duration-500 cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5 transition-transform duration-500 group-hover:-translate-x-0.5" />
-              <span>{backLabel}</span>
+              <span>{resolvedBackLabel}</span>
             </button>
 
             <button
@@ -351,7 +359,7 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[10px] bg-[#111111] hover:bg-[#7C3AED] text-xs font-medium text-white active:scale-[0.97] transition-all duration-500 cursor-pointer"
             >
               {copied ? <Check className="w-3.5 h-3.5" /> : <Share2 className="w-3.5 h-3.5" />}
-              <span>{copied ? 'คัดลอกลิงก์แล้ว' : 'แชร์บทความนี้'}</span>
+              <span>{copied ? ui.copiedLink : ui.shareArticle}</span>
             </button>
           </div>
         </div>
@@ -363,14 +371,14 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
           <div className="w-full px-3 sm:px-5 lg:px-6 xl:px-7 space-y-7">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold tracking-tight text-[#111111]">
-                อ่านเรื่องราวถัดไป
+                {ui.relatedArticles}
               </h3>
               <button
                 type="button"
                 onClick={onBack}
                 className="group inline-flex items-center gap-2 px-4 py-2 rounded-[10px] border border-neutral-200 bg-white text-xs font-medium text-[#111111] hover:bg-[#111111] hover:text-white hover:border-[#111111] active:scale-[0.97] transition-all duration-500 cursor-pointer"
               >
-                <span>ดูเรื่องราวทั้งหมด</span>
+                <span>{ui.viewAll}</span>
                 <ArrowRight className="w-3.5 h-3.5 transition-transform duration-500 group-hover:translate-x-0.5" />
               </button>
             </div>
@@ -406,7 +414,7 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
                   <div className="p-5 sm:p-6 space-y-2.5 flex-1 flex flex-col justify-between">
                     <div className="space-y-1.5">
                       <div className="text-[11px] font-medium uppercase tracking-wider text-neutral-500">
-                        {getCategoryDisplayLabel(rel.category, categories)}
+                        {localizeCategoryLabel(rel.category, categories, lang)}
                       </div>
                       <h4 className="text-[17px] sm:text-[19px] font-semibold text-[#111111] group-hover:text-[#7C3AED] group-data-[armed=true]:text-[#7C3AED] transition-colors duration-700 leading-[1.46]">
                         <SequentialUnderlineText text={rel.title} />

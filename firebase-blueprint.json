@@ -301,6 +301,10 @@
             "maxLength": 60
           }
         },
+        "translations": {
+          "type": "object",
+          "description": "Optional localized title, leadHeading, excerpt, and body overrides keyed by language code."
+        },
         "sortOrder": {
           "type": "number"
         },

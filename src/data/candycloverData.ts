@@ -1,3 +1,10 @@
+export interface ArticleTranslationFields {
+  title?: string;
+  leadHeading?: string;
+  excerpt?: string;
+  body?: string[];
+}
+
 export interface EditorialEntry {
   id: string;
   title: string;
@@ -19,6 +26,7 @@ export interface EditorialEntry {
   originalLyrics?: { label: string; lines: string[] }[];
   thaiLyrics?: { label: string; lines: string[] }[];
   tags?: string[];
+  translations?: Partial<Record<'th' | 'en' | 'zh' | 'ja' | 'ko', ArticleTranslationFields>>;
 }
 
 export const LATEST_POSTS: EditorialEntry[] = [

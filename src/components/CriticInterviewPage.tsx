@@ -2,6 +2,8 @@ import React, { useMemo } from 'react';
 import { Plus } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { EditorialEntry } from '../data/candycloverData';
+import { getUiCopy, localizeCategoryLabel, SiteLanguage } from '../i18n/translations';
+import { SiteCategoryItem } from '../types/cms';
 import { EditorialArtwork } from './EditorialArtwork';
 import { AdminCardOverlay } from './InlineEditControls';
 import { SequentialUnderlineText } from './SequentialUnderlineText';
@@ -11,6 +13,8 @@ export type CriticPageTab = 'THE CRITIC' | 'THE INTERVIEW';
 
 interface CriticInterviewPageProps {
   items: EditorialEntry[];
+  categories?: SiteCategoryItem[];
+  lang?: SiteLanguage;
   activeTab: CriticPageTab;
   onTabChange: (tab: CriticPageTab) => void;
   onSelectEntry: (entry: EditorialEntry) => void;
@@ -29,6 +33,8 @@ const TABS: readonly CriticPageTab[] = ['THE CRITIC', 'THE INTERVIEW'];
 
 export const CriticInterviewPage: React.FC<CriticInterviewPageProps> = ({
   items,
+  categories,
+  lang = 'th',
   activeTab,
   onTabChange,
   onSelectEntry,
@@ -36,6 +42,7 @@ export const CriticInterviewPage: React.FC<CriticInterviewPageProps> = ({
   onEditArticle,
   onAddArticle,
 }) => {
+  const ui = getUiCopy(lang);
   const { armedId, setArmedId, handlePointerDown, handleKeyDown, handleActivate } =
     useTouchBlogSelect(onSelectEntry);
 
@@ -108,7 +115,7 @@ export const CriticInterviewPage: React.FC<CriticInterviewPageProps> = ({
       <div className="relative z-10 h-full flex flex-col justify-between p-5 sm:p-6 lg:p-8">
         <div className="flex items-start justify-between gap-3">
           <span className="inline-flex items-center px-2.5 py-1 rounded-[6px] bg-black/42 backdrop-blur-md text-[10px] sm:text-[10.5px] font-semibold tracking-[0.06em] uppercase text-white/95 whitespace-nowrap">
-            {entry.category}
+            {localizeCategoryLabel(entry.category, categories, lang)}
           </span>
 
           {editMode && onEditArticle && (
@@ -157,7 +164,7 @@ export const CriticInterviewPage: React.FC<CriticInterviewPageProps> = ({
                       : 'text-neutral-500 font-medium hover:text-[#111111]'
                   }`}
                 >
-                  <span>{tab}</span>
+                  <span>{localizeCategoryLabel(tab, categories, lang)}</span>
                   {active && (
                     <motion.span
                       layoutId="critic-page-tab-underline"
@@ -178,7 +185,7 @@ export const CriticInterviewPage: React.FC<CriticInterviewPageProps> = ({
               className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] bg-[#111111] text-white text-xs font-medium hover:bg-[#7C3AED] active:scale-[0.97] transition-all duration-500 cursor-pointer whitespace-nowrap absolute right-0 top-1/2 -translate-y-1/2"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>เพิ่มบทความ</span>
+              <span>{ui.addArticle}</span>
             </button>
           )}
         </div>
@@ -191,7 +198,7 @@ export const CriticInterviewPage: React.FC<CriticInterviewPageProps> = ({
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] bg-[#111111] text-white text-xs font-medium hover:bg-[#7C3AED] active:scale-[0.97] transition-all duration-500 cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>เพิ่มบทความ</span>
+              <span>{ui.addArticle}</span>
             </button>
           </div>
         )}
@@ -210,7 +217,7 @@ export const CriticInterviewPage: React.FC<CriticInterviewPageProps> = ({
           >
             {rows.length === 0 ? (
               <div className="w-full py-24 text-center text-sm text-neutral-500 border border-dashed border-neutral-200 rounded-[24px]">
-                ยังไม่มีบทความในหมวด {activeTab}
+                {ui.emptyCategory}
               </div>
             ) : (
               rows.map((row, rowIdx) => {

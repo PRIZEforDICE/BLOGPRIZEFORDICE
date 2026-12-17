@@ -619,6 +619,32 @@ function buildArticlePayload(
       .slice(0, 10);
   }
 
+  if (input.translations && typeof input.translations === 'object') {
+    const allowedLangs = ['th', 'en', 'zh', 'ja', 'ko'] as const;
+    const cleanTranslations: Record<string, Record<string, unknown>> = {};
+    for (const code of allowedLangs) {
+      const entry = input.translations[code];
+      if (!entry || typeof entry !== 'object') continue;
+      const locObj: Record<string, unknown> = {};
+      const tTitle = clampString(entry.title, '', 240);
+      const tLead = clampString(entry.leadHeading, '', 320);
+      const tExcerpt = clampString(entry.excerpt, '', 500);
+      const tBody = Array.isArray(entry.body)
+        ? entry.body.map((p) => (typeof p === 'string' ? p.trim().slice(0, 5000) : '')).filter(Boolean).slice(0, 40)
+        : [];
+      if (tTitle) locObj.title = tTitle;
+      if (tLead) locObj.leadHeading = tLead;
+      if (tExcerpt) locObj.excerpt = tExcerpt;
+      if (tBody.length > 0) locObj.body = tBody;
+      if (Object.keys(locObj).length > 0) {
+        cleanTranslations[code] = locObj;
+      }
+    }
+    if (Object.keys(cleanTranslations).length > 0) {
+      payload.translations = cleanTranslations;
+    }
+  }
+
   if (typeof input.sortOrder === 'number' && Number.isFinite(input.sortOrder)) {
     payload.sortOrder = input.sortOrder;
   }

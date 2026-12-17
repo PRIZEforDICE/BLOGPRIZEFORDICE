@@ -14,8 +14,18 @@ import { ArticlePage } from './components/ArticlePage';
 import { DiscographyPage } from './components/DiscographyPage';
 import { LatestPage } from './components/LatestPage';
 import { CriticInterviewPage } from './components/CriticInterviewPage';
+import { AllThingsDicePage } from './components/AllThingsDicePage';
 import { ArchiveModal } from './components/ReaderModal';
 import { AdminPage } from './components/AdminPage';
+import {
+  getInitialSiteLanguage,
+  getUiCopy,
+  localizeArticleEntry,
+  localizeCategoryLabel,
+  localizeSiteSettings,
+  persistSiteLanguage,
+  SiteLanguage,
+} from './i18n/translations';
 import {
   AdminCardOverlay,
   AdminFloatingBar,
@@ -112,9 +122,24 @@ function checkIsCriticUrl(): boolean {
   );
 }
 
+function checkIsAllThingsUrl(): boolean {
+  const path = window.location.pathname.replace(/\/+$/, '');
+  const params = new URLSearchParams(window.location.search);
+  return (
+    path === '/all-things-dice' ||
+    path === '/all-things' ||
+    params.get('page') === 'all-things'
+  );
+}
+
 function getCriticTabFromUrl(): CriticTab {
   const params = new URLSearchParams(window.location.search);
   return params.get('tab') === 'interview' ? 'THE INTERVIEW' : 'THE CRITIC';
+}
+
+function getAllThingsTabFromUrl(): string {
+  const params = new URLSearchParams(window.location.search);
+  return params.get('cat') || 'ALL';
 }
 
 function mergeSectionEntries(
@@ -157,6 +182,12 @@ export default function App() {
   const [isLatestRoute, setIsLatestRoute] = useState<boolean>(
     () => !checkIsAdminUrl() && !checkIsDiscographyUrl() && checkIsLatestUrl()
   );
+  const [lang, setLang] = useState<SiteLanguage>(() => getInitialSiteLanguage());
+
+  useEffect(() => {
+    persistSiteLanguage(lang);
+  }, [lang]);
+
   const [isCriticRoute, setIsCriticRoute] = useState<boolean>(
     () =>
       !checkIsAdminUrl() &&
@@ -164,10 +195,19 @@ export default function App() {
       !checkIsLatestUrl() &&
       checkIsCriticUrl()
   );
-  const [criticPageTab, setCriticPageTab] = useState<CriticTab>(() => getCriticTabFromUrl());
-  const [returnRoute, setReturnRoute] = useState<'home' | 'discography' | 'latest' | 'critic'>(
-    'home'
+  const [isAllThingsRoute, setIsAllThingsRoute] = useState<boolean>(
+    () =>
+      !checkIsAdminUrl() &&
+      !checkIsDiscographyUrl() &&
+      !checkIsLatestUrl() &&
+      !checkIsCriticUrl() &&
+      checkIsAllThingsUrl()
   );
+  const [criticPageTab, setCriticPageTab] = useState<CriticTab>(() => getCriticTabFromUrl());
+  const [allThingsPageTab, setAllThingsPageTab] = useState<string>(() => getAllThingsTabFromUrl());
+  const [returnRoute, setReturnRoute] = useState<
+    'home' | 'discography' | 'latest' | 'critic' | 'all-things'
+  >('home');
 
   const [quickEditArticle, setQuickEditArticle] = useState<CmsArticle | null>(null);
   const [quickSettingsTab, setQuickSettingsTab] = useState<'nav' | 'banner' | 'roles' | null>(
@@ -481,7 +521,9 @@ export default function App() {
       cleanPath !== 'latest' &&
       cleanPath !== 'the-critic-and-interview' &&
       cleanPath !== 'critic-and-interview' &&
-      cleanPath !== 'critic'
+      cleanPath !== 'critic' &&
+      cleanPath !== 'all-things-dice' &&
+      cleanPath !== 'all-things'
     ) {
       const decoded = decodeURIComponent(cleanPath);
       return allArchiveItems.find((item) => item.id === decoded) || null;
@@ -512,16 +554,31 @@ export default function App() {
       const latestActive = !adminActive && !discographyActive && checkIsLatestUrl();
       const criticActive =
         !adminActive && !discographyActive && !latestActive && checkIsCriticUrl();
+      const allThingsActive =
+        !adminActive &&
+        !discographyActive &&
+        !latestActive &&
+        !criticActive &&
+        checkIsAllThingsUrl();
       setIsAdminRoute(adminActive);
       setIsDiscographyRoute(discographyActive);
       setIsLatestRoute(latestActive);
       setIsCriticRoute(criticActive);
+      setIsAllThingsRoute(allThingsActive);
       if (criticActive) {
         setCriticPageTab(getCriticTabFromUrl());
       }
+      if (allThingsActive) {
+        setAllThingsPageTab(getAllThingsTabFromUrl());
+      }
       setSelectedEntry(adminActive ? null : getArticleFromUrl());
       const stateReturn = window.history.state?.returnRoute;
-      if (stateReturn === 'discography' || stateReturn === 'latest' || stateReturn === 'critic') {
+      if (
+        stateReturn === 'discography' ||
+        stateReturn === 'latest' ||
+        stateReturn === 'critic' ||
+        stateReturn === 'all-things'
+      ) {
         setReturnRoute(stateReturn);
       } else if (window.history.state?.fromDiscography) {
         setReturnRoute('discography');
@@ -534,19 +591,24 @@ export default function App() {
   }, [getArticleFromUrl]);
 
   const navigateToArticle = useCallback(
-    (entry: EditorialEntry, options?: { from?: 'home' | 'discography' | 'latest' | 'critic' }) => {
+    (
+      entry: EditorialEntry,
+      options?: { from?: 'home' | 'discography' | 'latest' | 'critic' | 'all-things' }
+    ) => {
       const from = options?.from ?? 'home';
+      const canonical = allArchiveItems.find((item) => item.id === entry.id) ?? entry;
       setArchiveModal(null);
       setIsAdminRoute(false);
       setIsDiscographyRoute(false);
       setIsLatestRoute(false);
       setIsCriticRoute(false);
+      setIsAllThingsRoute(false);
       setReturnRoute(from);
-      setSelectedEntry(entry);
-      const nextUrl = `/${encodeURIComponent(entry.id)}`;
-      window.history.pushState({ articleId: entry.id, returnRoute: from }, '', nextUrl);
+      setSelectedEntry(canonical);
+      const nextUrl = `/${encodeURIComponent(canonical.id)}`;
+      window.history.pushState({ articleId: canonical.id, returnRoute: from }, '', nextUrl);
     },
-    []
+    [allArchiveItems]
   );
 
   const navigateToDiscography = useCallback(() => {
@@ -555,6 +617,7 @@ export default function App() {
     setIsAdminRoute(false);
     setIsLatestRoute(false);
     setIsCriticRoute(false);
+    setIsAllThingsRoute(false);
     setSelectedEntry(null);
     setReturnRoute('home');
     setIsDiscographyRoute(true);
@@ -572,6 +635,7 @@ export default function App() {
     setIsAdminRoute(false);
     setIsDiscographyRoute(false);
     setIsCriticRoute(false);
+    setIsAllThingsRoute(false);
     setSelectedEntry(null);
     setReturnRoute('home');
     setIsLatestRoute(true);
@@ -592,6 +656,7 @@ export default function App() {
       setIsAdminRoute(false);
       setIsDiscographyRoute(false);
       setIsLatestRoute(false);
+      setIsAllThingsRoute(false);
       setSelectedEntry(null);
       setReturnRoute('home');
       setCriticPageTab(nextTab);
@@ -619,6 +684,43 @@ export default function App() {
     window.history.replaceState({ critic: true, criticTab: nextTab }, '', nextUrl);
   }, []);
 
+  const navigateToAllThings = useCallback(
+    (tab?: string) => {
+      setArchiveModal(null);
+      const nextTab = tab ?? allThingsPageTab;
+      const alreadyThere =
+        isAllThingsRoute && !selectedEntry && !isAdminRoute && nextTab === allThingsPageTab;
+      setIsAdminRoute(false);
+      setIsDiscographyRoute(false);
+      setIsLatestRoute(false);
+      setIsCriticRoute(false);
+      setSelectedEntry(null);
+      setReturnRoute('home');
+      setAllThingsPageTab(nextTab);
+      setIsAllThingsRoute(true);
+      if (alreadyThere) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      const nextUrl =
+        nextTab && nextTab !== 'ALL'
+          ? `/all-things-dice?cat=${encodeURIComponent(nextTab)}`
+          : '/all-things-dice';
+      window.history.pushState({ allThings: true, allThingsTab: nextTab }, '', nextUrl);
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    },
+    [allThingsPageTab, isAdminRoute, isAllThingsRoute, selectedEntry]
+  );
+
+  const handleAllThingsPageTabChange = useCallback((nextTab: string) => {
+    setAllThingsPageTab(nextTab);
+    const nextUrl =
+      nextTab && nextTab !== 'ALL'
+        ? `/all-things-dice?cat=${encodeURIComponent(nextTab)}`
+        : '/all-things-dice';
+    window.history.replaceState({ allThings: true, allThingsTab: nextTab }, '', nextUrl);
+  }, []);
+
   const navigateHome = useCallback(() => {
     setArchiveModal(null);
     const wasSubView =
@@ -626,11 +728,13 @@ export default function App() {
       isDiscographyRoute ||
       isLatestRoute ||
       isCriticRoute ||
+      isAllThingsRoute ||
       Boolean(selectedEntry);
     setIsAdminRoute(false);
     setIsDiscographyRoute(false);
     setIsLatestRoute(false);
     setIsCriticRoute(false);
+    setIsAllThingsRoute(false);
     setReturnRoute('home');
     setSelectedEntry(null);
     if (!wasSubView) {
@@ -639,7 +743,14 @@ export default function App() {
     }
     window.history.pushState({}, '', '/');
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-  }, [isAdminRoute, isCriticRoute, isDiscographyRoute, isLatestRoute, selectedEntry]);
+  }, [
+    isAdminRoute,
+    isAllThingsRoute,
+    isCriticRoute,
+    isDiscographyRoute,
+    isLatestRoute,
+    selectedEntry,
+  ]);
 
   const navigateToAdmin = useCallback(() => {
     setArchiveModal(null);
@@ -647,6 +758,7 @@ export default function App() {
     setIsDiscographyRoute(false);
     setIsLatestRoute(false);
     setIsCriticRoute(false);
+    setIsAllThingsRoute(false);
     setReturnRoute('home');
     setIsAdminRoute(true);
     window.history.pushState({ admin: true }, '', '/admin');
@@ -661,47 +773,94 @@ export default function App() {
     handleActivate,
   } = useTouchBlogSelect(navigateToArticle);
 
-  const latestLead = latestPosts[0];
-  const latestSecondary = latestPosts.slice(1, 5);
+  const ui = useMemo(() => getUiCopy(lang), [lang]);
 
-  const leadStory = storyCards[0];
-  const secondaryStories = storyCards.slice(1, 3);
+  const localizedSiteSettings = useMemo(
+    () => localizeSiteSettings(effectiveSiteSettings, lang),
+    [effectiveSiteSettings, lang]
+  );
+
+  const localizedLatestPosts = useMemo(
+    () => latestPosts.map((entry) => localizeArticleEntry(entry, lang)),
+    [lang, latestPosts]
+  );
+
+  const localizedArirangLyrics = useMemo(
+    () => arirangLyrics.map((entry) => localizeArticleEntry(entry, lang)),
+    [arirangLyrics, lang]
+  );
+
+  const localizedStoryCards = useMemo(
+    () => storyCards.map((entry) => localizeArticleEntry(entry, lang)),
+    [lang, storyCards]
+  );
+
+  const localizedStoryArchiveList = useMemo(
+    () => storyArchiveList.map((entry) => localizeArticleEntry(entry, lang)),
+    [lang, storyArchiveList]
+  );
+
+  const localizedCriticInterviewItems = useMemo(
+    () => criticInterviewItems.map((entry) => localizeArticleEntry(entry, lang)),
+    [criticInterviewItems, lang]
+  );
+
+  const localizedAllThingsBtsItems = useMemo(
+    () => allThingsBtsItems.map((entry) => localizeArticleEntry(entry, lang)),
+    [allThingsBtsItems, lang]
+  );
+
+  const localizedAllArchiveItems = useMemo(
+    () => allArchiveItems.map((entry) => localizeArticleEntry(entry, lang)),
+    [allArchiveItems, lang]
+  );
+
+  const localizedLatestFeedItems = useMemo(
+    () => latestFeedItems.map((entry) => localizeArticleEntry(entry, lang)),
+    [lang, latestFeedItems]
+  );
+
+  const latestLead = localizedLatestPosts[0];
+  const latestSecondary = localizedLatestPosts.slice(1, 5);
+
+  const leadStory = localizedStoryCards[0];
+  const secondaryStories = localizedStoryCards.slice(1, 3);
 
   const criticDisplay = useMemo(() => {
     if (criticTab === 'THE INTERVIEW') {
-      const interviews = criticInterviewItems.filter(
+      const interviews = localizedCriticInterviewItems.filter(
         (item) => item.category === 'THE INTERVIEW'
       );
-      const rest = criticInterviewItems.filter(
+      const rest = localizedCriticInterviewItems.filter(
         (item) => item.category !== 'THE INTERVIEW'
       );
       return {
-        left: interviews[0] || criticInterviewItems[0],
-        center: interviews[1] || interviews[0] || criticInterviewItems[1],
-        right: interviews[2] || rest[0] || criticInterviewItems[2],
+        left: interviews[0] || localizedCriticInterviewItems[0],
+        center: interviews[1] || interviews[0] || localizedCriticInterviewItems[1],
+        right: interviews[2] || rest[0] || localizedCriticInterviewItems[2],
         bottomRow: [...interviews.slice(3), ...rest].slice(0, 4),
       };
     }
 
     // Default THE CRITIC layout matching reference editorial composition
     return {
-      left: criticInterviewItems[0],
-      center: criticInterviewItems[1],
-      right: criticInterviewItems[2],
-      bottomRow: criticInterviewItems.slice(3, 7),
+      left: localizedCriticInterviewItems[0],
+      center: localizedCriticInterviewItems[1],
+      right: localizedCriticInterviewItems[2],
+      bottomRow: localizedCriticInterviewItems.slice(3, 7),
     };
-  }, [criticTab, criticInterviewItems]);
+  }, [criticTab, localizedCriticInterviewItems]);
 
   const allThingsDisplay = useMemo(() => {
-    const filtered = allThingsBtsItems.filter(
+    const filtered = localizedAllThingsBtsItems.filter(
       (item) => item.category === allThingsTab
     );
     if (filtered.length >= 3) return filtered.slice(0, 3);
-    const others = allThingsBtsItems.filter(
+    const others = localizedAllThingsBtsItems.filter(
       (item) => item.category !== allThingsTab
     );
     return [...filtered, ...others].slice(0, 3);
-  }, [allThingsTab, allThingsBtsItems]);
+  }, [allThingsTab, localizedAllThingsBtsItems]);
 
   const scrollCarousel = (direction: 'left' | 'right') => {
     const el = arirangCarouselRef.current;
@@ -721,10 +880,23 @@ export default function App() {
     return selectedEntry;
   }, [selectedEntry, livePreviewArticle]);
 
+  const localizedSelectedEntry = useMemo(
+    () => (effectiveSelectedEntry ? localizeArticleEntry(effectiveSelectedEntry, lang) : null),
+    [effectiveSelectedEntry, lang]
+  );
+
   const relatedForSelected = useMemo(() => {
-    if (!effectiveSelectedEntry) return [];
-    return allArchiveItems.filter((item) => item.id !== effectiveSelectedEntry.id);
-  }, [allArchiveItems, effectiveSelectedEntry]);
+    if (!localizedSelectedEntry) return [];
+    return localizedAllArchiveItems.filter((item) => item.id !== localizedSelectedEntry.id);
+  }, [localizedAllArchiveItems, localizedSelectedEntry]);
+
+  const handleOpenCanonicalArticleEditor = useCallback(
+    (entry: EditorialEntry) => {
+      const canonical = allArchiveItems.find((item) => item.id === entry.id) ?? entry;
+      openArticleQuickEditor(canonical);
+    },
+    [allArchiveItems, openArticleQuickEditor]
+  );
 
   const liveEditActive = isAdmin && editMode;
 
@@ -734,15 +906,17 @@ export default function App() {
         routeKey={
           isAdminRoute
             ? 'admin'
-            : effectiveSelectedEntry
-              ? `article-${effectiveSelectedEntry.id}`
+            : localizedSelectedEntry
+              ? `article-${localizedSelectedEntry.id}`
               : isLatestRoute
                 ? 'latest'
                 : isCriticRoute
                   ? `critic-${criticPageTab}`
-                  : isDiscographyRoute
-                    ? 'discography'
-                    : 'home'
+                  : isAllThingsRoute
+                    ? `all-things-${allThingsPageTab}`
+                    : isDiscographyRoute
+                      ? 'discography'
+                      : 'home'
         }
       />
       <AnimatePresence mode="wait">
@@ -795,22 +969,30 @@ export default function App() {
                 setArmedId(null);
                 navigateToCritic('THE CRITIC');
               }}
+              onNavigateAllThings={() => {
+                setArmedId(null);
+                navigateToAllThings('ALL');
+              }}
               onOpenArchive={() =>
                 setArchiveModal({
-                  title: 'THE LATEST — คลังบทความทั้งหมด',
-                  items: allArchiveItems,
+                  title: ui.archiveHomeTitle,
+                  items: localizedAllArchiveItems,
                 })
               }
+              lang={lang}
+              onChangeLang={setLang}
               isSubView={
-                Boolean(effectiveSelectedEntry) ||
+                Boolean(localizedSelectedEntry) ||
                 isDiscographyRoute ||
                 isLatestRoute ||
-                isCriticRoute
+                isCriticRoute ||
+                isAllThingsRoute
               }
-              isLatestView={isLatestRoute && !effectiveSelectedEntry}
-              isDiscographyView={isDiscographyRoute && !effectiveSelectedEntry}
-              isCriticView={isCriticRoute && !effectiveSelectedEntry}
-              navStoryLabel={effectiveSiteSettings.navStoryLabel}
+              isLatestView={isLatestRoute && !localizedSelectedEntry}
+              isDiscographyView={isDiscographyRoute && !localizedSelectedEntry}
+              isCriticView={isCriticRoute && !localizedSelectedEntry}
+              isAllThingsView={isAllThingsRoute && !localizedSelectedEntry}
+              navStoryLabel={localizedSiteSettings.navStoryLabel}
               socialXUrl={effectiveSiteSettings.socialXUrl}
               socialFacebookUrl={effectiveSiteSettings.socialFacebookUrl}
               socialInstagramUrl={effectiveSiteSettings.socialInstagramUrl}
@@ -824,9 +1006,9 @@ export default function App() {
                 window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
               }}
             >
-              {effectiveSelectedEntry ? (
+              {localizedSelectedEntry ? (
                 <motion.main
-                  key={`article-${effectiveSelectedEntry.id}`}
+                  key={`article-${localizedSelectedEntry.id}`}
                   initial={{ opacity: 0, y: 18, scale: 0.99 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -14, scale: 0.99 }}
@@ -834,12 +1016,13 @@ export default function App() {
                   className="flex-1 will-change-transform"
                 >
                   <ArticlePage
-                    entry={effectiveSelectedEntry}
+                    entry={localizedSelectedEntry}
                     relatedEntries={relatedForSelected}
                     categories={effectiveCategories}
+                    lang={lang}
                     defaultPhotoCredit={effectiveSiteSettings.defaultPhotoCredit}
                     isAdmin={isAdmin}
-                    onEditArticle={openArticleQuickEditor}
+                    onEditArticle={handleOpenCanonicalArticleEditor}
                     onBack={
                       returnRoute === 'discography'
                         ? navigateToDiscography
@@ -847,16 +1030,20 @@ export default function App() {
                           ? navigateToLatest
                           : returnRoute === 'critic'
                             ? () => navigateToCritic()
-                            : navigateHome
+                            : returnRoute === 'all-things'
+                              ? () => navigateToAllThings()
+                              : navigateHome
                     }
                     backLabel={
                       returnRoute === 'discography'
-                        ? 'กลับไปหน้า DISCOGRAPHY & LYRICS'
+                        ? ui.backToDiscography
                         : returnRoute === 'latest'
-                          ? 'กลับไปหน้า THE LATEST'
+                          ? ui.backToLatest
                           : returnRoute === 'critic'
-                            ? 'กลับไปหน้า THE CRITIC & INTERVIEW'
-                            : 'กลับหน้าหลัก'
+                            ? ui.backToCritic
+                            : returnRoute === 'all-things'
+                              ? ui.backToAllThings
+                              : ui.backToHome
                     }
                     onSelectEntry={(entry) =>
                       navigateToArticle(entry, { from: returnRoute })
@@ -873,12 +1060,13 @@ export default function App() {
                   className="flex-1 will-change-transform"
                 >
                   <LatestPage
-                    items={latestFeedItems}
+                    items={localizedLatestFeedItems}
+                    lang={lang}
                     onSelectEntry={(entry) =>
                       navigateToArticle(entry, { from: 'latest' })
                     }
                     editMode={liveEditActive}
-                    onEditArticle={openArticleQuickEditor}
+                    onEditArticle={handleOpenCanonicalArticleEditor}
                     onAddArticle={() => openNewArticleDrawer('THE LATEST')}
                   />
                 </motion.main>
@@ -892,15 +1080,40 @@ export default function App() {
                   className="flex-1 will-change-transform"
                 >
                   <CriticInterviewPage
-                    items={criticInterviewItems}
+                    items={localizedCriticInterviewItems}
+                    categories={effectiveCategories}
+                    lang={lang}
                     activeTab={criticPageTab}
                     onTabChange={handleCriticPageTabChange}
                     onSelectEntry={(entry) =>
                       navigateToArticle(entry, { from: 'critic' })
                     }
                     editMode={liveEditActive}
-                    onEditArticle={openArticleQuickEditor}
+                    onEditArticle={handleOpenCanonicalArticleEditor}
                     onAddArticle={(category) => openNewArticleDrawer(category)}
+                  />
+                </motion.main>
+              ) : isAllThingsRoute ? (
+                <motion.main
+                  key="all-things-view"
+                  initial={{ opacity: 0, y: 16 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -12 }}
+                  transition={{ duration: 1.05, ease: [0.12, 1, 0.24, 1] }}
+                  className="flex-1 will-change-transform"
+                >
+                  <AllThingsDicePage
+                    items={localizedAllThingsBtsItems}
+                    categories={allThingsCategoryItems}
+                    activeTab={allThingsPageTab}
+                    lang={lang}
+                    onTabChange={handleAllThingsPageTabChange}
+                    onSelectEntry={(entry) =>
+                      navigateToArticle(entry, { from: 'all-things' })
+                    }
+                    editMode={liveEditActive}
+                    onEditArticle={handleOpenCanonicalArticleEditor}
+                    onAddArticle={(categoryId) => openNewArticleDrawer(categoryId)}
                   />
                 </motion.main>
               ) : isDiscographyRoute ? (
@@ -913,12 +1126,13 @@ export default function App() {
                   className="flex-1 will-change-transform"
                 >
                   <DiscographyPage
-                    items={arirangLyrics}
+                    items={localizedArirangLyrics}
+                    lang={lang}
                     onSelectEntry={(entry) =>
                       navigateToArticle(entry, { from: 'discography' })
                     }
                     editMode={liveEditActive}
-                    onEditArticle={openArticleQuickEditor}
+                    onEditArticle={handleOpenCanonicalArticleEditor}
                     onAddTrack={() => openNewArticleDrawer('LYRICS')}
                   />
                 </motion.main>
@@ -982,12 +1196,12 @@ export default function App() {
                     aria-hidden="true"
                     className="absolute inset-0 bg-gradient-to-b from-black/62 via-black/22 to-black/10"
                   />
-                  <div className="relative z-10 h-full flex flex-col justify-start p-7 sm:p-10 lg:p-12 xl:p-14">
-                    {liveEditActive && (
-                      <div className="absolute top-5 right-5 z-20">
-                        <AdminCardOverlay onEdit={() => openArticleQuickEditor(latestLead)} />
-                      </div>
-                    )}
+                      <div className="relative z-10 h-full flex flex-col justify-start p-7 sm:p-10 lg:p-12 xl:p-14">
+                        {liveEditActive && (
+                          <div className="absolute top-5 right-5 z-20">
+                            <AdminCardOverlay onEdit={() => handleOpenCanonicalArticleEditor(latestLead)} />
+                          </div>
+                        )}
                     <h1 className="text-2xl sm:text-3xl lg:text-[clamp(2.35rem,3.2vw,3.45rem)] font-bold text-white leading-[1.3] max-w-[18ch] text-balance drop-shadow-[0_2px_14px_rgba(0,0,0,0.28)]">
                       <SequentialUnderlineText text={latestLead.title} thickness="thick" />
                     </h1>
@@ -1042,7 +1256,7 @@ export default function App() {
                       <div className="relative aspect-[4/3.1] w-full rounded-[24px] overflow-hidden isolate bg-neutral-100">
                         {liveEditActive && (
                           <div className="absolute top-3.5 right-3.5 z-20">
-                            <AdminCardOverlay compact onEdit={() => openArticleQuickEditor(post)} />
+                            <AdminCardOverlay compact onEdit={() => handleOpenCanonicalArticleEditor(post)} />
                           </div>
                         )}
                         <div className="w-full h-full will-change-transform transition-transform duration-[2200ms] ease-[cubic-bezier(0.12,1,0.24,1)] group-hover:scale-[1.12] group-data-[armed=true]:scale-[1.12]">
@@ -1053,7 +1267,7 @@ export default function App() {
                         <SequentialUnderlineText text={post.title} />
                       </h3>
                       <span className="mt-2.5 inline-flex items-center gap-1.5 text-[13px] font-medium text-[#111111]/85 group-hover:text-[#7C3AED] group-data-[armed=true]:text-[#7C3AED] transition-colors duration-700 w-fit">
-                        <span>Read More</span>
+                        <span>{ui.readMore}</span>
                         <ArrowRight
                           className="w-3.5 h-3.5 transition-transform duration-700 ease-[cubic-bezier(0.12,1,0.24,1)] group-hover:translate-x-1 group-data-[armed=true]:translate-x-1"
                           aria-hidden="true"
@@ -1082,7 +1296,7 @@ export default function App() {
             {effectiveSiteSettings.showLyricsSection && (
               <section
                 id="lyrics"
-                aria-label={effectiveSiteSettings.lyricsHeading}
+                aria-label={localizedSiteSettings.lyricsHeading}
                 className="w-full px-3 sm:px-5 lg:px-6 xl:px-7 py-14 sm:py-18 border-t border-neutral-200/75"
               >
                 <motion.div
@@ -1094,7 +1308,7 @@ export default function App() {
                 >
                   <InlineTextEditor
                     as="h2"
-                    value={effectiveSiteSettings.lyricsHeading}
+                    value={localizedSiteSettings.lyricsHeading}
                     editMode={liveEditActive}
                     maxLength={100}
                     onSave={(val) => saveInlineSetting({ lyricsHeading: val })}
@@ -1124,7 +1338,7 @@ export default function App() {
                       onClick={navigateToDiscography}
                       className="group inline-flex items-center gap-2 px-4 py-2 rounded-[10px] border border-neutral-200/90 bg-white text-xs font-medium text-[#111111] hover:bg-[#111111] hover:text-white hover:border-[#111111] active:scale-[0.97] transition-all duration-500 cursor-pointer whitespace-nowrap"
                     >
-                      <span>ดูทั้งหมด</span>
+                      <span>{ui.viewAll}</span>
                       <CurvedArrow className="w-3.5 h-3.5" />
                     </button>
                   </div>
@@ -1139,7 +1353,7 @@ export default function App() {
                   }}
                   className="flex gap-4 lg:gap-5 items-stretch overflow-x-auto overflow-y-hidden overscroll-x-contain no-scrollbar snap-x snap-mandatory py-1"
                 >
-                  {arirangLyrics.map((track, idx) => (
+                  {localizedArirangLyrics.map((track, idx) => (
                     <motion.article
                       key={track.id}
                       initial={{ opacity: 0, scale: 0.985 }}
@@ -1179,11 +1393,11 @@ export default function App() {
                       <div className="relative z-10 h-full flex flex-col justify-end p-7 sm:p-8 lg:p-9 space-y-2.5">
                         {liveEditActive && (
                           <div className="absolute top-4 right-4 z-20">
-                            <AdminCardOverlay compact onEdit={() => openArticleQuickEditor(track)} />
+                            <AdminCardOverlay compact onEdit={() => handleOpenCanonicalArticleEditor(track)} />
                           </div>
                         )}
                         <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-white/75">
-                          {getCategoryDisplayLabel(track.category, effectiveCategories)}
+                          {localizeCategoryLabel(track.category, effectiveCategories, lang)}
                         </span>
                         <h3 className="text-lg sm:text-[22px] lg:text-[24px] font-bold text-white leading-[1.38]">
                           <SequentialUnderlineText text={track.title} />
@@ -1217,7 +1431,7 @@ export default function App() {
               <ScrollStoryMarqueeSection
                 topText={effectiveSiteSettings.marqueeTopText}
                 bottomText="ALWAYS FOR DICE"
-                bottomRightPrefix={effectiveSiteSettings.marqueeBottomRightPrefix}
+                bottomRightPrefix={localizedSiteSettings.marqueeBottomRightPrefix}
               >
               <div className="w-full px-3 sm:px-5 lg:px-6 xl:px-7">
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 xl:gap-9 items-start">
@@ -1253,7 +1467,7 @@ export default function App() {
                       <div className="relative z-10 h-full flex flex-col justify-end p-7 sm:p-10 space-y-3">
                         {liveEditActive && (
                           <div className="absolute top-5 right-5 z-20">
-                            <AdminCardOverlay onEdit={() => openArticleQuickEditor(leadStory)} />
+                            <AdminCardOverlay onEdit={() => handleOpenCanonicalArticleEditor(leadStory)} />
                           </div>
                         )}
                         <h2 className="text-2xl sm:text-[30px] lg:text-[34px] font-semibold text-white leading-[1.38] text-balance">
@@ -1308,7 +1522,7 @@ export default function App() {
                           <div className="relative z-10 h-full flex flex-col justify-end p-5 sm:p-6 space-y-2">
                             {liveEditActive && (
                               <div className="absolute top-3.5 right-3.5 z-20">
-                                <AdminCardOverlay compact onEdit={() => openArticleQuickEditor(story)} />
+                                <AdminCardOverlay compact onEdit={() => handleOpenCanonicalArticleEditor(story)} />
                               </div>
                             )}
                             <h3 className="text-sm sm:text-[16.5px] lg:text-[18px] font-semibold text-white leading-[1.42]">
@@ -1324,7 +1538,7 @@ export default function App() {
                   {/* Right Column: Clean White Editorial List with Large Right Thumbnails */}
                   <div className="lg:col-span-6 lg:pt-24">
                     <div className="divide-y divide-neutral-200/90 border-b border-neutral-200/90">
-                      {storyArchiveList.map((item, idx) => (
+                      {localizedStoryArchiveList.map((item, idx) => (
                         <motion.div
                           key={item.id}
                           role="button"
@@ -1364,7 +1578,7 @@ export default function App() {
                           <div className="relative w-40 sm:w-56 lg:w-64 xl:w-72 aspect-[4/3] rounded-[18px] overflow-hidden isolate bg-neutral-100 ring-1 ring-black/[0.05] shrink-0">
                             {liveEditActive && (
                               <div className="absolute top-2.5 right-2.5 z-20">
-                                <AdminCardOverlay compact onEdit={() => openArticleQuickEditor(item)} />
+                                <AdminCardOverlay compact onEdit={() => handleOpenCanonicalArticleEditor(item)} />
                               </div>
                             )}
                             <div className="w-full h-full will-change-transform transition-transform duration-[2200ms] ease-[cubic-bezier(0.12,1,0.24,1)] group-hover:scale-[1.12] group-data-[armed=true]:scale-[1.12]">
@@ -1384,7 +1598,7 @@ export default function App() {
                         onClick={navigateToLatest}
                         className="group inline-flex items-center gap-2 px-5 py-2.5 rounded-[10px] border border-neutral-200/90 bg-white text-xs font-medium text-[#111111] hover:bg-[#111111] hover:text-white hover:border-[#111111] active:scale-[0.97] transition-all duration-500 cursor-pointer"
                       >
-                        <span>อ่านเรื่องราวทั้งหมด</span>
+                        <span>{ui.readAllStories}</span>
                         <CurvedArrow className="w-3.5 h-3.5" />
                       </button>
                     </div>
@@ -1410,7 +1624,7 @@ export default function App() {
             {effectiveSiteSettings.showCriticSection && (
               <section
                 id="critic"
-                aria-label={effectiveSiteSettings.criticHeading}
+                aria-label={localizedSiteSettings.criticHeading}
                 className="w-full px-3 sm:px-5 lg:px-6 xl:px-7 py-14 sm:py-18 border-t border-neutral-200/75"
               >
                 <motion.div
@@ -1422,7 +1636,7 @@ export default function App() {
                 >
                   <InlineTextEditor
                     as="h2"
-                    value={effectiveSiteSettings.criticHeading}
+                    value={localizedSiteSettings.criticHeading}
                     editMode={liveEditActive}
                     maxLength={80}
                     onSave={(val) => saveInlineSetting({ criticHeading: val })}
@@ -1433,7 +1647,7 @@ export default function App() {
                     onClick={() => navigateToCritic(criticTab)}
                     className="group inline-flex items-center gap-2 px-4 py-2 rounded-[10px] border border-neutral-200/90 bg-white text-xs font-medium text-[#111111] hover:bg-[#111111] hover:text-white hover:border-[#111111] active:scale-[0.97] transition-all duration-500 cursor-pointer whitespace-nowrap"
                   >
-                    <span>ดูทั้งหมด</span>
+                    <span>{ui.viewAll}</span>
                     <CurvedArrow className="w-3.5 h-3.5" />
                   </button>
                 </motion.div>
@@ -1459,7 +1673,7 @@ export default function App() {
                           : 'bg-neutral-100/85 text-neutral-600 font-medium hover:bg-neutral-200/80 hover:text-[#111111]'
                       }`}
                     >
-                      {tab}
+                      {localizeCategoryLabel(tab, effectiveCategories, lang)}
                     </button>
                   );
                 })}
@@ -1467,7 +1681,7 @@ export default function App() {
 
               <AnimatePresence mode="wait">
                 <motion.div
-                  key={criticTab}
+                  key={`${criticTab}-${lang}`}
                   initial={{ opacity: 0, y: 16 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -12 }}
@@ -1499,7 +1713,7 @@ export default function App() {
                   <div className="relative aspect-[4/3.8] w-full rounded-[24px] overflow-hidden isolate bg-neutral-100 ring-1 ring-black/[0.05] mb-4">
                     {liveEditActive && (
                       <div className="absolute top-3.5 right-3.5 z-20">
-                        <AdminCardOverlay compact onEdit={() => openArticleQuickEditor(criticDisplay.left)} />
+                        <AdminCardOverlay compact onEdit={() => handleOpenCanonicalArticleEditor(criticDisplay.left)} />
                       </div>
                     )}
                     <div className="w-full h-full will-change-transform transition-transform duration-[2200ms] ease-[cubic-bezier(0.12,1,0.24,1)] group-hover:scale-[1.12] group-data-[armed=true]:scale-[1.12]">
@@ -1556,11 +1770,11 @@ export default function App() {
                   <div className="relative z-10 h-full flex flex-col justify-end p-7 sm:p-10 space-y-3">
                     {liveEditActive && (
                       <div className="absolute top-5 right-5 z-20">
-                        <AdminCardOverlay onEdit={() => openArticleQuickEditor(criticDisplay.center)} />
+                        <AdminCardOverlay onEdit={() => handleOpenCanonicalArticleEditor(criticDisplay.center)} />
                       </div>
                     )}
                     <div className="text-[11px] font-medium uppercase tracking-[0.14em] text-white/75">
-                      {getCategoryDisplayLabel(criticDisplay.center.category, effectiveCategories)}
+                      {localizeCategoryLabel(criticDisplay.center.category, effectiveCategories, lang)}
                     </div>
                     <h3 className="text-2xl sm:text-[32px] lg:text-[36px] font-bold text-white leading-[1.35] max-w-xl text-balance">
                       <SequentialUnderlineText text={criticDisplay.center.title} thickness="thick" />
@@ -1595,7 +1809,7 @@ export default function App() {
                   <div className="relative aspect-[4/3.8] w-full rounded-[24px] overflow-hidden isolate bg-neutral-100 ring-1 ring-black/[0.05] mb-4">
                     {liveEditActive && (
                       <div className="absolute top-3.5 right-3.5 z-20">
-                        <AdminCardOverlay compact onEdit={() => openArticleQuickEditor(criticDisplay.right)} />
+                        <AdminCardOverlay compact onEdit={() => handleOpenCanonicalArticleEditor(criticDisplay.right)} />
                       </div>
                     )}
                     <div className="w-full h-full will-change-transform transition-transform duration-[2200ms] ease-[cubic-bezier(0.12,1,0.24,1)] group-hover:scale-[1.12] group-data-[armed=true]:scale-[1.12]">
@@ -1649,7 +1863,7 @@ export default function App() {
                     <div className="relative aspect-[4/3.45] w-full rounded-[24px] overflow-hidden isolate bg-neutral-100 ring-1 ring-black/[0.05] mb-4">
                       {liveEditActive && (
                         <div className="absolute top-3.5 right-3.5 z-20">
-                          <AdminCardOverlay compact onEdit={() => openArticleQuickEditor(item)} />
+                          <AdminCardOverlay compact onEdit={() => handleOpenCanonicalArticleEditor(item)} />
                         </div>
                       )}
                       <div className="w-full h-full will-change-transform transition-transform duration-[2200ms] ease-[cubic-bezier(0.12,1,0.24,1)] group-hover:scale-[1.12] group-data-[armed=true]:scale-[1.12]">
@@ -1690,7 +1904,7 @@ export default function App() {
             {effectiveSiteSettings.showAllThingsSection && (
               <section
                 id="all-things"
-                aria-label={effectiveSiteSettings.allThingsHeading}
+                aria-label={localizedSiteSettings.allThingsHeading}
                 className="w-full px-3 sm:px-5 lg:px-6 xl:px-7 py-14 sm:py-18 border-t border-neutral-200/75"
               >
                 <motion.div
@@ -1702,7 +1916,7 @@ export default function App() {
                 >
                   <InlineTextEditor
                     as="h2"
-                    value={effectiveSiteSettings.allThingsHeading}
+                    value={localizedSiteSettings.allThingsHeading}
                     editMode={liveEditActive}
                     maxLength={80}
                     onSave={(val) => saveInlineSetting({ allThingsHeading: val })}
@@ -1710,15 +1924,10 @@ export default function App() {
                   />
                   <button
                     type="button"
-                    onClick={() =>
-                      setArchiveModal({
-                        title: `${effectiveSiteSettings.allThingsHeading} — คู่มือและบันทึกทั้งหมด`,
-                        items: allThingsBtsItems,
-                      })
-                    }
+                    onClick={() => navigateToAllThings(allThingsTab)}
                     className="group inline-flex items-center gap-2 px-4 py-2 rounded-[10px] border border-neutral-200/90 bg-white text-xs font-medium text-[#111111] hover:bg-[#111111] hover:text-white hover:border-[#111111] active:scale-[0.97] transition-all duration-500 cursor-pointer whitespace-nowrap"
                   >
-                    <span>ดูทั้งหมด</span>
+                    <span>{ui.viewAll}</span>
                     <CurvedArrow className="w-3.5 h-3.5" />
                   </button>
                 </motion.div>
@@ -1744,7 +1953,7 @@ export default function App() {
                           : 'bg-neutral-100/85 text-neutral-600 font-medium hover:bg-neutral-200/80 hover:text-[#111111]'
                       }`}
                     >
-                      {tab.label}
+                      {localizeCategoryLabel(tab.id, effectiveCategories, lang)}
                     </button>
                   );
                 })}
@@ -1753,7 +1962,7 @@ export default function App() {
               {/* 3-Card Asymmetric Grid */}
               <AnimatePresence mode="wait">
                 <motion.div
-                  key={allThingsTab}
+                  key={`${allThingsTab}-${lang}`}
                   initial={{ opacity: 0, y: 16 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -12 }}
@@ -1785,7 +1994,7 @@ export default function App() {
                     <div className="relative aspect-[4/3.8] w-full rounded-[24px] overflow-hidden isolate bg-neutral-100 ring-1 ring-black/[0.05] mb-4">
                       {liveEditActive && (
                         <div className="absolute top-3.5 right-3.5 z-20">
-                          <AdminCardOverlay compact onEdit={() => openArticleQuickEditor(allThingsDisplay[0])} />
+                          <AdminCardOverlay compact onEdit={() => handleOpenCanonicalArticleEditor(allThingsDisplay[0])} />
                         </div>
                       )}
                       <div className="w-full h-full will-change-transform transition-transform duration-[2200ms] ease-[cubic-bezier(0.12,1,0.24,1)] group-hover:scale-[1.12] group-data-[armed=true]:scale-[1.12]">
@@ -1844,11 +2053,11 @@ export default function App() {
                     <div className="relative z-10 h-full flex flex-col justify-end p-7 sm:p-10 space-y-3">
                       {liveEditActive && (
                         <div className="absolute top-5 right-5 z-20">
-                          <AdminCardOverlay onEdit={() => openArticleQuickEditor(allThingsDisplay[1])} />
+                          <AdminCardOverlay onEdit={() => handleOpenCanonicalArticleEditor(allThingsDisplay[1])} />
                         </div>
                       )}
                       <div className="text-[11px] font-medium uppercase tracking-[0.14em] text-white/75">
-                        {getCategoryDisplayLabel(allThingsDisplay[1].category, effectiveCategories)}
+                        {localizeCategoryLabel(allThingsDisplay[1].category, effectiveCategories, lang)}
                       </div>
                       <h3 className="text-2xl sm:text-[32px] lg:text-[36px] font-bold text-white leading-[1.35] max-w-xl text-balance">
                         <SequentialUnderlineText text={allThingsDisplay[1].title} thickness="thick" />
@@ -1885,7 +2094,7 @@ export default function App() {
                     <div className="relative aspect-[4/3.8] w-full rounded-[24px] overflow-hidden isolate bg-neutral-100 ring-1 ring-black/[0.05] mb-4">
                       {liveEditActive && (
                         <div className="absolute top-3.5 right-3.5 z-20">
-                          <AdminCardOverlay compact onEdit={() => openArticleQuickEditor(allThingsDisplay[2])} />
+                          <AdminCardOverlay compact onEdit={() => handleOpenCanonicalArticleEditor(allThingsDisplay[2])} />
                         </div>
                       )}
                       <div className="w-full h-full will-change-transform transition-transform duration-[2200ms] ease-[cubic-bezier(0.12,1,0.24,1)] group-hover:scale-[1.12] group-data-[armed=true]:scale-[1.12]">
@@ -1927,7 +2136,7 @@ export default function App() {
               />
             )}
             {effectiveSiteSettings.showManifestoQuote && (
-              <ManifestoQuoteSection quote={effectiveSiteSettings.manifestoQuote} />
+              <ManifestoQuoteSection quote={localizedSiteSettings.manifestoQuote} />
             )}
 
             {/* SECTION 7: SCROLL-EXPANDING FULL-VIEWPORT BOTTOM BANNER (BACKGROUND-FREE) */}
@@ -1946,10 +2155,10 @@ export default function App() {
             )}
             {effectiveSiteSettings.showExpandingBanner && (
               <ExpandingBottomBanner
-                kicker={effectiveSiteSettings.bannerKicker}
-                lineOne={effectiveSiteSettings.bannerLineOne}
-                lineTwoPrefix={effectiveSiteSettings.bannerLineTwoPrefix}
-                lineTwoAccent={effectiveSiteSettings.bannerLineTwoAccent}
+                kicker={localizedSiteSettings.bannerKicker}
+                lineOne={localizedSiteSettings.bannerLineOne}
+                lineTwoPrefix={localizedSiteSettings.bannerLineTwoPrefix}
+                lineTwoAccent={localizedSiteSettings.bannerLineTwoAccent}
               />
             )}
           </motion.main>
@@ -1963,7 +2172,21 @@ export default function App() {
             isAdmin ? 'pb-24 sm:pb-24' : ''
           }`}
         >
-          <div>
+          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3">
+            <button
+              type="button"
+              onClick={navigateHome}
+              aria-label="PRIZE FOR DICE | BLOG"
+              className="inline-flex items-center shrink-0 overflow-hidden h-6 w-[98px] cursor-pointer transition-opacity duration-300 hover:opacity-75"
+            >
+              <img
+                src="/assets/aistudio/PRIZEFORDICE_BLOG_NEWLOGO_BK_92fcc448.png"
+                alt="PRIZE FOR DICE | BLOG"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover object-[50%_48.5%] scale-[1.18]"
+              />
+            </button>
+            <span className="hidden sm:inline text-neutral-300" aria-hidden="true">·</span>
             <InlineTextEditor
               as="span"
               value={effectiveSiteSettings.footerCopyright}
@@ -1980,21 +2203,28 @@ export default function App() {
               onClick={navigateToLatest}
               className="hover:text-[#7C3AED] transition-colors cursor-pointer uppercase"
             >
-              {effectiveSiteSettings.navStoryLabel}
+              {localizedSiteSettings.navStoryLabel}
             </button>
             <button
               type="button"
               onClick={navigateToDiscography}
               className="hover:text-[#7C3AED] transition-colors cursor-pointer uppercase"
             >
-              DISCOGRAPHY &amp; LYRICS
+              {ui.navDiscography}
             </button>
             <button
               type="button"
               onClick={() => navigateToCritic('THE CRITIC')}
               className="hover:text-[#7C3AED] transition-colors cursor-pointer uppercase"
             >
-              THE CRITIC &amp; INTERVIEW
+              {ui.navCritic}
+            </button>
+            <button
+              type="button"
+              onClick={() => navigateToAllThings('ALL')}
+              className="hover:text-[#7C3AED] transition-colors cursor-pointer uppercase"
+            >
+              {ui.navAllThings}
             </button>
             <a
               href="https://www.prizefordice.com"
@@ -2002,7 +2232,7 @@ export default function App() {
               rel="noopener noreferrer"
               className="group inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] border border-neutral-300 bg-white text-[11.5px] font-medium tracking-wide uppercase text-[#111111] hover:bg-[#111111] hover:text-white hover:border-[#111111] active:scale-[0.97] transition-all duration-500 whitespace-nowrap"
             >
-              <span>BACK TO MAIN WEBSITE</span>
+              <span>{ui.backToMainWebsite}</span>
               <ArrowUpRight
                 className="w-3.5 h-3.5 transition-transform duration-500 ease-[cubic-bezier(0.12,1,0.24,1)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
                 aria-hidden="true"
@@ -2016,6 +2246,8 @@ export default function App() {
       <ArchiveModal
         title={archiveModal?.title || ''}
         items={archiveModal?.items || []}
+        categories={effectiveCategories}
+        lang={lang}
         isOpen={Boolean(archiveModal)}
         onClose={() => setArchiveModal(null)}
         onSelectEntry={navigateToArticle}

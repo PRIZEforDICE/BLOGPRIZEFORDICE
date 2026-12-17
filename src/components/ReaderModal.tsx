@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { X, Check, Copy, ArrowUpRight, Search } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { EditorialEntry, BTS_SPEECHES } from '../data/candycloverData';
-import { getArticleShareUrl } from '../types/cms';
+import { getUiCopy, localizeCategoryLabel, SiteLanguage } from '../i18n/translations';
+import { getArticleShareUrl, SiteCategoryItem } from '../types/cms';
 import { EditorialArtwork } from './EditorialArtwork';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { renderRichBodyBlocks } from '../utils/richText';
@@ -162,6 +163,8 @@ export const ReaderModal: React.FC<ReaderModalProps> = ({ entry, onClose }) => {
 interface ArchiveModalProps {
   title: string;
   items: EditorialEntry[];
+  categories?: SiteCategoryItem[];
+  lang?: SiteLanguage;
   isOpen: boolean;
   onClose: () => void;
   onSelectEntry: (entry: EditorialEntry) => void;
@@ -170,11 +173,14 @@ interface ArchiveModalProps {
 export const ArchiveModal: React.FC<ArchiveModalProps> = ({
   title,
   items,
+  categories,
+  lang = 'th',
   isOpen,
   onClose,
   onSelectEntry,
 }) => {
   const [query, setQuery] = useState('');
+  const ui = getUiCopy(lang);
 
   useBodyScrollLock(isOpen);
 
@@ -222,7 +228,7 @@ export const ArchiveModal: React.FC<ArchiveModalProps> = ({
           <div className="flex items-center justify-between gap-4 min-w-0">
             <div className="min-w-0">
               <div className="text-[11px] font-medium tracking-wider text-neutral-500">
-                คลังบทความทั้งหมด
+                {ui.archiveSubtitle}
               </div>
               <h3 className="text-base sm:text-lg font-bold text-[#111111] truncate">{title}</h3>
             </div>
@@ -243,7 +249,7 @@ export const ArchiveModal: React.FC<ArchiveModalProps> = ({
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="ค้นหาบทความ..."
+                placeholder={ui.searchPlaceholder}
                 className="w-full pl-9 pr-4 py-2 text-xs bg-neutral-100/80 focus:bg-white border border-neutral-200 rounded-full text-[#111111] placeholder:text-neutral-400 focus:outline-none focus:border-[#111111] transition-colors"
               />
             </div>
@@ -261,7 +267,7 @@ export const ArchiveModal: React.FC<ArchiveModalProps> = ({
         <div className="divide-y divide-neutral-200">
           {filtered.length === 0 ? (
             <div className="px-6 py-12 text-center text-sm text-neutral-500">
-              ไม่พบรายการที่ตรงกับคำค้นหา “{query}”
+              {ui.noSearchResults} “{query}”
             </div>
           ) : (
             filtered.map((item) => (
@@ -282,7 +288,9 @@ export const ArchiveModal: React.FC<ArchiveModalProps> = ({
                   </div>
                   <div className="space-y-1 min-w-0">
                     <div className="flex items-center gap-2 text-xs text-neutral-500">
-                      <span className="text-[#7C3AED] font-medium">{item.category}</span>
+                      <span className="text-[#7C3AED] font-medium">
+                        {localizeCategoryLabel(item.category, categories, lang)}
+                      </span>
                       <span aria-hidden="true">·</span>
                       <span>{item.author}</span>
                       <span aria-hidden="true">·</span>
