@@ -1021,12 +1021,12 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     },
   ];
 
-  const studioTabs: Array<{ id: AdminTab; label: string }> = [
-    { id: 'live', label: 'หน้าแรกเว็บ (ทุกหมวด)' },
-    { id: 'articles', label: `คลังบทความทั้งหมด (${counts.total})` },
-    { id: 'categories', label: `จัดการหมวดหมู่ (${effectiveCategories.length})` },
-    { id: 'logs', label: `ประวัติ LOG & กู้คืน (${activityLogs.length})` },
-    { id: 'settings', label: 'ตั้งค่าเว็บ & ทีมงาน' },
+  const studioTabs: Array<{ id: AdminTab; label: string; count?: number }> = [
+    { id: 'live', label: 'หน้าแรกเว็บ' },
+    { id: 'articles', label: 'คลังบทความ', count: counts.total },
+    { id: 'categories', label: 'หมวดหมู่', count: effectiveCategories.length },
+    { id: 'logs', label: 'ประวัติ LOG & กู้คืน', count: activityLogs.length },
+    { id: 'settings', label: 'ตั้งค่า & ทีมงาน' },
   ];
 
   const openWebsiteMenuView = (view: LivePageView) => {
@@ -1057,29 +1057,29 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     visible: boolean,
     onToggle: () => void,
     addCategory: string,
-    addLabel = 'เพิ่มบทความในหมวดนี้'
+    addLabel = 'เพิ่มบทความ'
   ) => (
-    <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 rounded-[12px] bg-[#FAFAFA] border border-black/[0.07] mb-4">
+    <div className="flex flex-wrap items-center justify-between gap-3 pb-3 mb-5 border-b border-neutral-200/80">
       <div className="flex items-center gap-2.5 text-xs">
-        <span className="font-bold uppercase tracking-wider text-[#111111]">{title}</span>
-        <span className="text-neutral-300" aria-hidden="true">·</span>
-        <span className={visible ? 'text-[#7C3AED] font-medium' : 'text-neutral-500'}>
+        <span className="font-bold uppercase tracking-[0.12em] text-[#111111]">{title}</span>
+        <span className="text-neutral-300" aria-hidden="true">/</span>
+        <span className={visible ? 'text-neutral-500 font-medium' : 'text-amber-700 font-medium'}>
           {visible ? 'แสดงบนหน้าเว็บ' : 'ซ่อนอยู่'}
         </span>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-center gap-2">
         <button
           type="button"
           onClick={onToggle}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[9px] bg-white border border-black/[0.08] hover:border-[#111111] text-[11px] font-medium text-[#111111] cursor-pointer whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] border border-black/[0.08] bg-white hover:border-[#111111] text-[11.5px] font-medium text-neutral-700 hover:text-[#111111] transition-colors cursor-pointer whitespace-nowrap"
         >
           {visible ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-          <span>{visible ? 'ซ่อนหมวด' : 'เปิดแสดงหมวด'}</span>
+          <span>{visible ? 'ซ่อนหมวด' : 'เปิดแสดง'}</span>
         </button>
         <button
           type="button"
           onClick={() => handleOpenNewArticle(addCategory)}
-          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[9px] bg-[#111111] hover:bg-[#7C3AED] text-white text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[8px] bg-[#111111] hover:bg-[#7C3AED] text-white text-[11.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>{addLabel}</span>
@@ -1136,23 +1136,22 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         )}
       </AnimatePresence>
 
-      {/* WEBSITE-MATCHED FLOATING TOP BAR (Identical 4 website menus + Studio Strip + Scroll-Down Fold) */}
+      {/* WEBSITE-MATCHED SINGLE FLOATING HEADER (Matches src/components/Header.tsx cleanly + Scroll-Down Fold) */}
       <header
         ref={adminHeaderRef}
         aria-hidden={isAdminScrollFolded || undefined}
         className="fixed top-2.5 sm:top-3 inset-x-0 z-30 w-full px-3 sm:px-5 lg:px-6 xl:px-7 pointer-events-none"
       >
         <motion.div
-          animate={isAdminScrollFolded ? { opacity: 0, y: -136 } : { opacity: 1, y: 0 }}
-          transition={{ duration: 0.38, ease: [0.16, 1, 0.3, 1] }}
+          animate={isAdminScrollFolded ? { opacity: 0, y: -96 } : { opacity: 1, y: 0 }}
+          transition={{ duration: 0.36, ease: [0.16, 1, 0.3, 1] }}
           className={isAdminScrollFolded ? 'pointer-events-none' : 'pointer-events-auto'}
         >
-          {/* Row 1: Exact Public Website Menu Bar */}
           <div
             ref={adminBarRef}
             className="w-full rounded-[14px] border border-black/[0.08] bg-white/88 backdrop-blur-xl px-3.5 sm:px-5 lg:px-6 h-14 sm:h-[60px] flex items-center justify-between gap-4 shadow-[0_8px_28px_rgba(17,17,17,0.06)]"
           >
-            {/* Off-flow twin to detect intrinsic overflow width of the 4 website tabs */}
+            {/* Off-flow twin to measure intrinsic width of the 4 website nav links */}
             <div
               ref={adminMeasureNavRef}
               aria-hidden="true"
@@ -1210,7 +1209,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               )}
             </div>
 
-            {/* Right: Search + Write + Live Edit + View Site + Mobile Menu + Logout */}
+            {/* Right: Search + New Article CTA + View Site + Mobile Menu + Logout */}
             <div ref={adminRightRef} className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               <button
                 type="button"
@@ -1236,27 +1235,16 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-[9px] bg-[#111111] hover:bg-[#7C3AED] text-white text-xs font-semibold active:scale-[0.97] transition-all cursor-pointer whitespace-nowrap"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>เขียนบทความใหม่</span>
+                <span>เขียนบทความ</span>
               </button>
-
-              {onEnterLiveEditor && (
-                <button
-                  type="button"
-                  onClick={onEnterLiveEditor}
-                  className="hidden xl:inline-flex items-center gap-1.5 px-3 py-2 rounded-[9px] border border-black/[0.1] bg-white hover:border-[#7C3AED] text-xs font-medium text-[#111111] hover:text-[#7C3AED] transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <Pencil className="w-3.5 h-3.5" />
-                  <span>จิ้มแก้บนหน้าเว็บ</span>
-                </button>
-              )}
 
               <button
                 type="button"
                 onClick={onBackToSite}
-                className="hidden md:inline-flex items-center gap-1.5 px-3 py-2 rounded-[9px] border border-black/[0.1] bg-white hover:border-[#111111] text-xs font-medium text-[#111111] transition-colors cursor-pointer whitespace-nowrap"
+                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-[9px] border border-black/[0.1] bg-white hover:border-[#111111] text-xs font-medium text-[#111111] transition-colors cursor-pointer whitespace-nowrap"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
-                <span>ดูหน้าเว็บจริง</span>
+                <span>หน้าเว็บจริง</span>
               </button>
 
               {isAdminNavFolded && (
@@ -1287,50 +1275,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({
             </div>
           </div>
 
-          {/* Row 2: Clean Compact Studio Utility Bar */}
-          <div className="mt-1.5 px-2 sm:px-4 rounded-[11px] bg-white/88 backdrop-blur-md border border-black/[0.06] flex items-center justify-between gap-4 overflow-x-auto no-scrollbar">
-            <div className="flex items-center gap-4 sm:gap-5">
-              {studioTabs.map((tab) => {
-                const isActive =
-                  tab.id === 'live'
-                    ? activeTab === 'live' && livePageView === 'home'
-                    : activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => {
-                      if (tab.id === 'live') {
-                        openWebsiteMenuView('home');
-                      } else {
-                        setActiveTab(tab.id);
-                        setAdminMobileMenuOpen(false);
-                      }
-                    }}
-                    className={`py-2 text-[11.5px] whitespace-nowrap border-b-2 transition-colors cursor-pointer shrink-0 ${
-                      isActive
-                        ? 'border-[#7C3AED] text-[#111111] font-semibold'
-                        : 'border-transparent text-neutral-500 hover:text-[#111111] font-medium'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            {activeTab === 'live' && livePageView !== 'home' && (
-              <button
-                type="button"
-                onClick={() => openWebsiteMenuView('home')}
-                className="hidden sm:inline-flex items-center gap-1 py-1.5 text-[11px] font-medium text-[#7C3AED] hover:text-[#111111] whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <ArrowLeft className="w-3 h-3" />
-                <span>ดูหน้าแรกทั้งหมด</span>
-              </button>
-            )}
-          </div>
-
           {/* Responsive Hamburger Drawer when top nav links fold */}
           <AnimatePresence>
             {isAdminNavFolded && adminMobileMenuOpen && (
@@ -1352,7 +1296,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                       : 'font-medium text-[#18181B] hover:bg-black/[0.05]'
                   }`}
                 >
-                  หน้าแรกเว็บทั้งหมด (Overview)
+                  หน้าแรกเว็บทั้งหมด
                 </button>
                 {websiteMenuItems.map((item) => {
                   const active = activeTab === 'live' && livePageView === item.id;
@@ -1399,7 +1343,73 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       </header>
 
       {/* MAIN WORKSPACE */}
-      <main className="w-full pt-[112px] sm:pt-[122px]">
+      <main className="w-full pt-[78px] sm:pt-[88px] lg:pt-[94px]">
+        {/* Grounded Editorial Studio Sub-Navigation (Scrolls cleanly with content) */}
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-2">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200">
+            <nav
+              aria-label="เครื่องมือจัดการหลังบ้าน"
+              className="flex items-center gap-5 sm:gap-7 overflow-x-auto no-scrollbar"
+            >
+              {studioTabs.map((tab) => {
+                const isActive =
+                  tab.id === 'live'
+                    ? activeTab === 'live' && livePageView === 'home'
+                    : activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      if (tab.id === 'live') {
+                        openWebsiteMenuView('home');
+                      } else {
+                        setActiveTab(tab.id);
+                        setAdminMobileMenuOpen(false);
+                      }
+                    }}
+                    className={`py-3 text-xs sm:text-[13px] whitespace-nowrap border-b-2 -mb-[1px] transition-colors cursor-pointer shrink-0 inline-flex items-center gap-1.5 ${
+                      isActive
+                        ? 'border-[#111111] text-[#111111] font-semibold'
+                        : 'border-transparent text-neutral-500 hover:text-[#111111] font-medium'
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    {typeof tab.count === 'number' && (
+                      <span className="text-[11px] text-neutral-400 tabular-nums font-normal">
+                        {tab.count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+
+            <div className="hidden lg:flex items-center gap-4 pb-1 text-xs">
+              {activeTab === 'live' && livePageView !== 'home' && (
+                <button
+                  type="button"
+                  onClick={() => openWebsiteMenuView('home')}
+                  className="inline-flex items-center gap-1 text-neutral-600 hover:text-[#111111] font-medium cursor-pointer whitespace-nowrap"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>หน้าแรกทุกหมวด</span>
+                </button>
+              )}
+              {onEnterLiveEditor && (
+                <button
+                  type="button"
+                  onClick={onEnterLiveEditor}
+                  className="inline-flex items-center gap-1.5 text-[#7C3AED] hover:text-[#111111] font-medium cursor-pointer whitespace-nowrap"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  <span>เปิดโหมดจิ้มแก้บนหน้าเว็บ</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
         <AnimatePresence mode="wait">
           <motion.div
             key={`${activeTab}-${activeTab === 'live' ? livePageView : 'panel'}`}
@@ -1413,11 +1423,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 (Mirrors every real menu & section of PRIZE FOR DICE with click-to-edit)
                ==================================================================== */}
             {activeTab === 'live' && livePageView === 'home' && (
-              <div className="pt-5 sm:pt-7 pb-16 space-y-12">
+              <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 pb-16 space-y-14">
                 {/* SECTION 1: HERO LEAD + 2x2 LATEST GRID */}
-                <section className="w-full px-3 sm:px-5 lg:px-6 xl:px-7">
+                <section>
                   {renderSectionControlBar(
-                    `Section 1 · ${settingsDraft.latestHeading}`,
+                    settingsDraft.latestHeading || 'THE LATEST',
                     settingsDraft.showLatestSection,
                     () =>
                       persistSettings(
@@ -1425,7 +1435,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                         `${!settingsDraft.showLatestSection ? 'เปิด' : 'ซ่อน'}หมวด THE LATEST`
                       ),
                     'THE LATEST',
-                    'เพิ่มบทความใหม่ (THE LATEST)'
+                    'เพิ่มข่าวใหม่'
                   )}
 
                   {liveSections.latestLead && (
@@ -1543,9 +1553,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 </section>
 
                 {/* SECTION 2: DISCOGRAPHY & LYRICS CAROUSEL */}
-                <section className="w-full px-3 sm:px-5 lg:px-6 xl:px-7 pt-10 border-t border-neutral-200/80">
+                <section className="pt-4">
                   {renderSectionControlBar(
-                    `Section 2 · ${settingsDraft.lyricsHeading}`,
+                    settingsDraft.lyricsHeading || 'DISCOGRAPHY & LYRICS',
                     settingsDraft.showLyricsSection,
                     () =>
                       persistSettings(
@@ -1553,7 +1563,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                         `${!settingsDraft.showLyricsSection ? 'เปิด' : 'ซ่อน'}หมวด Discography & Lyrics`
                       ),
                     'LYRICS',
-                    'เพิ่มเพลง & คำแปลใหม่'
+                    'เพิ่มเพลง & คำแปล'
                   )}
 
                   <div className="flex items-center justify-between gap-4 mb-6">
@@ -1594,7 +1604,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     {liveSections.lyrics.map((track) => (
                       <article
                         key={track.id}
-                        className="group relative w-[270px] sm:w-[310px] aspect-[3/4.15] shrink-0 rounded-[28px] overflow-hidden isolate bg-[#18181B]"
+                        className="group relative w-[265px] sm:w-[300px] aspect-[3/4.15] shrink-0 rounded-[28px] overflow-hidden isolate bg-[#18181B]"
                       >
                         <EditorialArtwork
                           image={track.image}
@@ -1635,27 +1645,25 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 </section>
 
                 {/* SECTION 3: MARQUEE & THE STORY */}
-                <div className="pt-8 border-t border-neutral-200/80">
-                  <div className="px-3 sm:px-5 lg:px-6 xl:px-7">
-                    {renderSectionControlBar(
-                      'Section 3 · THE STORY & MARQUEE',
-                      settingsDraft.showStorySection,
-                      () =>
-                        persistSettings(
-                          { ...settingsDraft, showStorySection: !settingsDraft.showStorySection },
-                          `${!settingsDraft.showStorySection ? 'เปิด' : 'ซ่อน'}หมวด THE STORY & Marquee`
-                        ),
-                      'THE STORY',
-                      'เพิ่มเรื่องราว THE STORY'
-                    )}
-                  </div>
+                <div className="pt-4">
+                  {renderSectionControlBar(
+                    'THE STORY & MARQUEE',
+                    settingsDraft.showStorySection,
+                    () =>
+                      persistSettings(
+                        { ...settingsDraft, showStorySection: !settingsDraft.showStorySection },
+                        `${!settingsDraft.showStorySection ? 'เปิด' : 'ซ่อน'}หมวด THE STORY & Marquee`
+                      ),
+                    'THE STORY',
+                    'เพิ่มเรื่องราว'
+                  )}
 
                   <ScrollStoryMarqueeSection
                     topText={settingsDraft.marqueeTopText}
                     bottomText="ALWAYS FOR DICE"
                     bottomRightPrefix={settingsDraft.marqueeBottomRightPrefix}
                   >
-                    <div className="w-full px-3 sm:px-5 lg:px-6 xl:px-7">
+                    <div className="w-full">
                       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-start">
                         {liveSections.leadStory && (
                           <div className="lg:col-span-6 space-y-4">
@@ -1734,9 +1742,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 </div>
 
                 {/* SECTION 4: THE CRITIC & INTERVIEW */}
-                <section className="w-full px-3 sm:px-5 lg:px-6 xl:px-7 pt-10 border-t border-neutral-200/80">
+                <section className="pt-4">
                   {renderSectionControlBar(
-                    `Section 4 · ${settingsDraft.criticHeading}`,
+                    settingsDraft.criticHeading || 'THE CRITIC & INTERVIEW',
                     settingsDraft.showCriticSection,
                     () =>
                       persistSettings(
@@ -1744,7 +1752,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                         `${!settingsDraft.showCriticSection ? 'เปิด' : 'ซ่อน'}หมวด THE CRITIC & INTERVIEW`
                       ),
                     liveCriticTab,
-                    `เพิ่มบทความใน ${liveCriticTab}`
+                    `เพิ่มใน ${liveCriticTab}`
                   )}
 
                   <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
@@ -1852,9 +1860,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 </section>
 
                 {/* SECTION 5: ALL THINGS DICE (Dynamic Category Tabs!) */}
-                <section className="w-full px-3 sm:px-5 lg:px-6 xl:px-7 pt-10 border-t border-neutral-200/80">
+                <section className="pt-4">
                   {renderSectionControlBar(
-                    `Section 5 · ${settingsDraft.allThingsHeading}`,
+                    settingsDraft.allThingsHeading || 'ALL THINGS DICE',
                     settingsDraft.showAllThingsSection,
                     () =>
                       persistSettings(
@@ -1862,7 +1870,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                         `${!settingsDraft.showAllThingsSection ? 'เปิด' : 'ซ่อน'}หมวด ALL THINGS DICE`
                       ),
                     liveAllThingsTab,
-                    `เพิ่มบทความใน ${getCategoryDisplayLabel(liveAllThingsTab, effectiveCategories)}`
+                    `เพิ่มใน ${getCategoryDisplayLabel(liveAllThingsTab, effectiveCategories)}`
                   )}
 
                   <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
@@ -1961,15 +1969,15 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 </section>
 
                 {/* SECTION 6 & 7: QUOTE + EXPANDING BOTTOM BANNER */}
-                <section className="w-full px-3 sm:px-5 lg:px-6 xl:px-7 pt-10 border-t border-neutral-200/80 space-y-8">
-                  <div className="max-w-4xl mx-auto p-6 sm:p-10 rounded-[28px] bg-[#FAFAFA] border border-black/[0.07] text-center space-y-5">
-                    <div className="w-px h-10 bg-neutral-300 mx-auto" aria-hidden="true" />
-                    <p className="text-xl sm:text-2xl font-bold text-[#111111] whitespace-pre-line">
+                <section className="pt-8 border-t border-neutral-200/80">
+                  <div className="p-8 sm:p-12 rounded-[28px] bg-[#FAFAFA] border border-black/[0.07] text-center space-y-5">
+                    <div className="w-px h-8 bg-neutral-300 mx-auto" aria-hidden="true" />
+                    <p className="text-xl sm:text-2xl font-bold text-[#111111] whitespace-pre-line max-w-2xl mx-auto">
                       {settingsDraft.manifestoQuote}
                     </p>
                     <div className="pt-2 space-y-1">
-                      <div className="text-[11px] font-semibold tracking-widest text-neutral-500">
-                        — {settingsDraft.bannerKicker} —
+                      <div className="text-[11px] font-semibold tracking-widest text-neutral-500 uppercase">
+                        {settingsDraft.bannerKicker}
                       </div>
                       <div className="text-2xl sm:text-4xl font-black text-[#111111]">
                         {settingsDraft.bannerLineOne}
@@ -1979,7 +1987,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                         <span className="text-[#7C3AED]">{settingsDraft.bannerLineTwoAccent}</span>
                       </div>
                     </div>
-                    <div className="pt-2">
+                    <div className="pt-3">
                       <button
                         type="button"
                         onClick={() => setActiveTab('settings')}
@@ -1998,7 +2006,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 REAL WEBSITE MENU VIEW: THE LATEST
                ==================================================================== */}
             {activeTab === 'live' && livePageView === 'latest' && (
-              <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-6 sm:py-8 space-y-10">
+              <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-9">
                 <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-neutral-200 pb-6">
                   <div className="space-y-1.5">
                     <div className="text-[11px] font-medium uppercase tracking-[0.16em] text-neutral-500">
@@ -2167,7 +2175,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 REAL WEBSITE MENU VIEW: DISCOGRAPHY & LYRICS
                ==================================================================== */}
             {activeTab === 'live' && livePageView === 'discography' && (
-              <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-6 sm:py-8 space-y-8">
+              <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
                 <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-neutral-200 pb-6">
                   <div className="space-y-1.5">
                     <div className="text-[11px] font-medium uppercase tracking-[0.16em] text-neutral-500">
@@ -2266,7 +2274,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 REAL WEBSITE MENU VIEW: THE CRITIC & INTERVIEW
                ==================================================================== */}
             {activeTab === 'live' && livePageView === 'critic' && (
-              <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-6 sm:py-8 space-y-8">
+              <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
                 <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-neutral-200 pb-6">
                   <div className="space-y-1.5">
                     <div className="text-[11px] font-medium uppercase tracking-[0.16em] text-neutral-500">
@@ -2392,7 +2400,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 REAL WEBSITE MENU VIEW: ALL THINGS DICE
                ==================================================================== */}
             {activeTab === 'live' && livePageView === 'all_things' && (
-              <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-6 sm:py-8 space-y-8">
+              <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
                 <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-neutral-200 pb-6">
                   <div className="space-y-1.5">
                     <div className="text-[11px] font-medium uppercase tracking-[0.16em] text-neutral-500">
@@ -2568,7 +2576,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 TAB 2: ALL ARTICLES EDITORIAL GALLERY
                ==================================================================== */}
             {activeTab === 'articles' && (
-              <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-8 sm:py-10 space-y-7">
+              <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-7">
                 <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-neutral-200 pb-6">
                   <div className="space-y-1.5">
                     <div className="text-[11px] font-medium uppercase tracking-[0.16em] text-neutral-500">
@@ -2684,7 +2692,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     </button>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-6 gap-y-10">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-7 gap-y-10">
                     {filteredArticles.map((item) => (
                       <article key={item.id} className="group flex flex-col justify-between">
                         <div>
@@ -2733,20 +2741,20 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                         </div>
 
                         <div className="mt-4 pt-3 border-t border-neutral-100 flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex items-center gap-2">
                             <button
                               type="button"
                               onClick={() => handleOpenEditArticle(item)}
-                              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[10px] bg-[#111111] hover:bg-[#7C3AED] text-white text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
+                              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[9px] bg-[#111111] hover:bg-[#7C3AED] text-white text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
                             >
                               <Pencil className="w-3 h-3" />
-                              <span>แก้ไข + พรีวิว</span>
+                              <span>แก้ไข</span>
                             </button>
 
                             <button
                               type="button"
                               onClick={() => handleToggleStatus(item)}
-                              className="px-2.5 py-1.5 rounded-[10px] border border-black/[0.08] hover:border-[#111111] text-[11px] font-medium text-neutral-700 transition-colors cursor-pointer whitespace-nowrap"
+                              className="px-2.5 py-1.5 rounded-[9px] border border-black/[0.08] hover:border-[#111111] text-[11px] font-medium text-neutral-700 transition-colors cursor-pointer whitespace-nowrap"
                             >
                               {item.status === 'published' ? 'เก็บเป็นร่าง' : 'เผยแพร่'}
                             </button>
@@ -2758,7 +2766,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                               onClick={() => handleCopyArticleLink(item.id)}
                               aria-label="คัดลอกลิงก์แชร์"
                               title={getArticleShareUrl(item.id)}
-                              className="w-8 h-8 rounded-[10px] border border-black/[0.08] hover:border-[#7C3AED] text-neutral-600 hover:text-[#7C3AED] inline-flex items-center justify-center transition-colors cursor-pointer"
+                              className="w-8 h-8 rounded-[9px] border border-black/[0.08] hover:border-[#7C3AED] text-neutral-600 hover:text-[#7C3AED] inline-flex items-center justify-center transition-colors cursor-pointer"
                             >
                               {copiedId === item.id ? (
                                 <Check className="w-3.5 h-3.5 text-emerald-600" />
@@ -2772,7 +2780,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                               onClick={() => onPreviewArticle(item)}
                               aria-label="ดูหน้าอ่านจริง"
                               title="เปิดหน้าอ่านบทความจริง"
-                              className="w-8 h-8 rounded-[10px] border border-black/[0.08] hover:border-[#7C3AED] text-neutral-600 hover:text-[#7C3AED] inline-flex items-center justify-center transition-colors cursor-pointer"
+                              className="w-8 h-8 rounded-[9px] border border-black/[0.08] hover:border-[#7C3AED] text-neutral-600 hover:text-[#7C3AED] inline-flex items-center justify-center transition-colors cursor-pointer"
                             >
                               <Eye className="w-3.5 h-3.5" />
                             </button>
@@ -2783,7 +2791,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                                 onClick={() => handleDeleteArticle(item)}
                                 aria-label="ลบบทความ"
                                 title="ลบบทความ"
-                                className="w-8 h-8 rounded-[10px] border border-black/[0.08] hover:border-red-300 text-neutral-500 hover:text-red-600 inline-flex items-center justify-center transition-colors cursor-pointer"
+                                className="w-8 h-8 rounded-[9px] border border-black/[0.08] hover:border-red-300 text-neutral-500 hover:text-red-600 inline-flex items-center justify-center transition-colors cursor-pointer"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -2798,10 +2806,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
             )}
 
             {/* ====================================================================
-                TAB 3: CATEGORY MANAGEMENT (Rename, Add, Delete Categories)
+                TAB 3: CATEGORY MANAGEMENT (Balanced 12-Col Studio Split)
                ==================================================================== */}
             {activeTab === 'categories' && (
-              <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-10 py-8 sm:py-10 space-y-8">
+              <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
                 <div className="space-y-1.5 border-b border-neutral-200 pb-6">
                   <div className="text-[11px] font-medium uppercase tracking-[0.16em] text-neutral-500">
                     CATEGORIES STUDIO
@@ -2814,65 +2822,82 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                   </p>
                 </div>
 
-                {/* Add New Category Card */}
-                <form
-                  onSubmit={handleAddCategory}
-                  className="bg-white border border-black/[0.08] rounded-[24px] p-6 space-y-4"
-                >
-                  <h2 className="text-sm font-bold text-[#111111]">เพิ่มหมวดหมู่ใหม่</h2>
-                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                    <div className="sm:col-span-5">
-                      <input
-                        type="text"
-                        maxLength={80}
-                        value={newCategoryName}
-                        onChange={(e) => setNewCategoryName(e.target.value)}
-                        placeholder="ชื่อหมวดหมู่ใหม่ (เช่น DICE CONCERT, BEHIND THE SCENE)"
-                        className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#FAFAFA] focus:bg-white border border-black/[0.08] text-xs sm:text-sm focus:outline-none focus:border-[#7C3AED]"
-                      />
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+                  {/* Left: Add New Category Form */}
+                  <form
+                    onSubmit={handleAddCategory}
+                    className="lg:col-span-4 bg-white border border-black/[0.08] rounded-[24px] p-6 space-y-4 lg:sticky lg:top-6"
+                  >
+                    <div>
+                      <h2 className="text-base font-bold text-[#111111]">เพิ่มหมวดหมู่ใหม่</h2>
+                      <p className="text-xs text-neutral-500 mt-1">
+                        กำหนดชื่อและตำแหน่งแสดงผลบนหน้าเว็บไซต์หลัก
+                      </p>
                     </div>
-                    <div className="sm:col-span-5">
-                      <select
-                        value={newCategoryPlacement}
-                        onChange={(e) =>
-                          setNewCategoryPlacement(e.target.value as CategoryPlacement)
-                        }
-                        aria-label="ตำแหน่งที่แสดงบนหน้าเว็บ"
-                        className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#FAFAFA] focus:bg-white border border-black/[0.08] text-xs sm:text-sm focus:outline-none focus:border-[#7C3AED]"
-                      >
-                        {PLACEMENT_OPTIONS.map((opt) => (
-                          <option key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="sm:col-span-2">
-                      <button
-                        type="submit"
-                        disabled={savingCategories}
-                        className="w-full h-full py-2.5 px-4 rounded-[12px] bg-[#111111] hover:bg-[#7C3AED] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>เพิ่มหมวดหมู่</span>
-                      </button>
-                    </div>
-                  </div>
-                </form>
 
-                {/* Existing Categories List (Inline Rename + Placement + Delete) */}
-                <div className="bg-white border border-black/[0.08] rounded-[24px] divide-y divide-neutral-100 overflow-hidden">
-                  {effectiveCategories.map((cat) => (
-                    <CategoryRowEditor
-                      key={cat.id}
-                      category={cat}
-                      saving={savingCategories}
-                      canDelete={effectiveCategories.length > 1}
-                      onSave={(patch) => handleUpdateCategoryItem(cat.id, patch)}
-                      onDelete={() => handleDeleteCategory(cat)}
-                      onAddArticleHere={() => handleOpenNewArticle(cat.id)}
-                    />
-                  ))}
+                    <div className="space-y-3">
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-medium text-neutral-700">
+                          ชื่อหมวดหมู่ใหม่
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={80}
+                          value={newCategoryName}
+                          onChange={(e) => setNewCategoryName(e.target.value)}
+                          placeholder="เช่น DICE CONCERT, BEHIND THE SCENE"
+                          className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#FAFAFA] focus:bg-white border border-black/[0.08] text-xs sm:text-sm focus:outline-none focus:border-[#7C3AED]"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-medium text-neutral-700">
+                          ตำแหน่งแสดงบนเว็บไซต์
+                        </label>
+                        <select
+                          value={newCategoryPlacement}
+                          onChange={(e) =>
+                            setNewCategoryPlacement(e.target.value as CategoryPlacement)
+                          }
+                          aria-label="ตำแหน่งที่แสดงบนหน้าเว็บ"
+                          className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#FAFAFA] focus:bg-white border border-black/[0.08] text-xs sm:text-sm focus:outline-none focus:border-[#7C3AED]"
+                        >
+                          {PLACEMENT_OPTIONS.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={savingCategories}
+                      className="w-full py-2.5 px-4 rounded-[12px] bg-[#111111] hover:bg-[#7C3AED] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>เพิ่มหมวดหมู่</span>
+                    </button>
+                  </form>
+
+                  {/* Right: Existing Categories List */}
+                  <div className="lg:col-span-8 bg-white border border-black/[0.08] rounded-[24px] divide-y divide-neutral-100 overflow-hidden">
+                    <div className="px-6 py-3.5 bg-[#FAFAFA] text-[11px] font-semibold uppercase tracking-[0.1em] text-neutral-500 flex items-center justify-between">
+                      <span>หมวดหมู่ทั้งหมด ({effectiveCategories.length})</span>
+                      <span className="hidden sm:inline">แก้ไขชื่อ / ย้ายตำแหน่ง / เขียนบทความ</span>
+                    </div>
+                    {effectiveCategories.map((cat) => (
+                      <CategoryRowEditor
+                        key={cat.id}
+                        category={cat}
+                        saving={savingCategories}
+                        canDelete={effectiveCategories.length > 1}
+                        onSave={(patch) => handleUpdateCategoryItem(cat.id, patch)}
+                        onDelete={() => handleDeleteCategory(cat)}
+                        onAddArticleHere={() => handleOpenNewArticle(cat.id)}
+                      />
+                    ))}
+                  </div>
                 </div>
               </div>
             )}
@@ -2881,11 +2906,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 TAB 4: AUDIT LOG & EDIT HISTORY + ONE-CLICK RESTORE
                ==================================================================== */}
             {activeTab === 'logs' && (
-              <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-10 py-8 sm:py-10 space-y-7">
+              <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-7">
                 <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-neutral-200 pb-6">
                   <div className="space-y-1.5">
                     <div className="text-[11px] font-medium uppercase tracking-[0.16em] text-neutral-500">
-                      AUDIT LOG &amp; TIME MACHINE
+                      AUDIT LOG &amp; RESTORE
                     </div>
                     <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#111111]">
                       ประวัติการแก้ไข (LOG) &amp; กู้คืนข้อมูล
@@ -2926,11 +2951,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
                 <div className="bg-white border border-black/[0.08] rounded-[24px] divide-y divide-neutral-100 overflow-hidden">
                   {loadingLogs ? (
-                    <div className="p-10 text-center text-xs text-neutral-500">
+                    <div className="p-12 text-center text-xs text-neutral-500">
                       กำลังโหลดประวัติการแก้ไข...
                     </div>
                   ) : filteredLogs.length === 0 ? (
-                    <div className="p-12 text-center space-y-2">
+                    <div className="p-14 text-center space-y-2">
                       <History className="w-7 h-7 text-neutral-300 mx-auto" />
                       <p className="text-sm font-medium text-neutral-700">
                         ยังไม่มีประวัติการแก้ไขในหมวดนี้
@@ -2951,10 +2976,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                           key={log.id}
                           className="p-5 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-[#FAFAFA]/70 transition-colors"
                         >
-                          <div className="space-y-1 min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                          <div className="space-y-1.5 min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2 text-xs">
                               <span
-                                className={`font-bold uppercase tracking-wider ${
+                                className={`font-semibold ${
                                   log.action === 'delete'
                                     ? 'text-red-600'
                                     : log.action === 'restore'
@@ -2964,9 +2989,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                                         : 'text-[#111111]'
                                 }`}
                               >
-                                [{ACTION_LABEL[log.action]}]
+                                {ACTION_LABEL[log.action]}
                               </span>
-                              <span className="text-neutral-500">
+                              <span aria-hidden="true" className="text-neutral-300">·</span>
+                              <span className="text-neutral-500 tabular-nums">
                                 {formatThaiDateTime(log.createdAtMs)}
                               </span>
                               <span aria-hidden="true" className="text-neutral-300">·</span>
@@ -2975,11 +3001,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                               </span>
                             </div>
 
-                            <div className="text-sm font-semibold text-[#111111]">
+                            <div className="text-sm sm:text-[15px] font-semibold text-[#111111]">
                               {log.summary}
-                            </div>
-                            <div className="text-[11px] text-neutral-500 font-mono truncate">
-                              ID: {log.targetId}
                             </div>
                           </div>
 
@@ -3011,282 +3034,314 @@ export const AdminPage: React.FC<AdminPageProps> = ({
             )}
 
             {/* ====================================================================
-                TAB 5: SITE BRANDING, BANNER, QUOTE & TEAM ROLES
+                TAB 5: SITE BRANDING, BANNER, QUOTE & TEAM ROLES (12-Col Balance)
                ==================================================================== */}
             {activeTab === 'settings' && (
-              <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-10 py-8 sm:py-10 space-y-10">
-                <form
-                  onSubmit={handleSaveSettingsForm}
-                  className="bg-white border border-black/[0.08] rounded-[24px] p-6 sm:p-8 space-y-6"
-                >
-                  <div className="space-y-1 pb-4 border-b border-neutral-100">
-                    <h1 className="text-xl font-bold text-[#111111]">
-                      ตั้งค่าหน้าเว็บไซต์ แบรนด์ โควต และแบนเนอร์ท้ายเว็บ
-                    </h1>
-                    <p className="text-xs text-neutral-500">
-                      ทุกการบันทึกจะเก็บประวัติลง LOG อัตโนมัติ สามารถย้อนกลับได้เสมอ
-                    </p>
+              <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
+                <div className="space-y-1.5 border-b border-neutral-200 pb-6">
+                  <div className="text-[11px] font-medium uppercase tracking-[0.16em] text-neutral-500">
+                    SITE &amp; TEAM STUDIO
                   </div>
+                  <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#111111]">
+                    ตั้งค่าหน้าเว็บไซต์ &amp; ทีมงาน
+                  </h1>
+                  <p className="text-xs sm:text-sm text-neutral-500">
+                    ปรับแต่งข้อความเมนู โควต แบนเนอร์ท้ายเว็บ และจัดการสิทธิ์ผู้ดูแลระบบ — ทุกการบันทึกเก็บลง LOG อัตโนมัติ
+                  </p>
+                </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="space-y-1.5">
-                      <label className="block text-xs font-medium">ชื่อเมนูหน้าแรก</label>
-                      <input
-                        type="text"
-                        maxLength={40}
-                        value={settingsDraft.navStoryLabel}
-                        onChange={(e) =>
-                          setSettingsDraft({ ...settingsDraft, navStoryLabel: e.target.value })
-                        }
-                        className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#FAFAFA] border border-black/[0.08] text-xs"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <label className="block text-xs font-medium">ข้อความแถวบน Marquee</label>
-                      <input
-                        type="text"
-                        maxLength={60}
-                        value={settingsDraft.marqueeTopText}
-                        onChange={(e) =>
-                          setSettingsDraft({ ...settingsDraft, marqueeTopText: e.target.value })
-                        }
-                        className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#FAFAFA] border border-black/[0.08] text-xs"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <label className="block text-xs font-medium">ลิงก์ X (Twitter)</label>
-                      <input
-                        type="url"
-                        maxLength={300}
-                        value={settingsDraft.socialXUrl}
-                        onChange={(e) =>
-                          setSettingsDraft({ ...settingsDraft, socialXUrl: e.target.value })
-                        }
-                        className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#FAFAFA] border border-black/[0.08] text-xs"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <label className="block text-xs font-medium">ลิงก์ Instagram</label>
-                      <input
-                        type="url"
-                        maxLength={300}
-                        value={settingsDraft.socialInstagramUrl}
-                        onChange={(e) =>
-                          setSettingsDraft({
-                            ...settingsDraft,
-                            socialInstagramUrl: e.target.value,
-                          })
-                        }
-                        className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#FAFAFA] border border-black/[0.08] text-xs"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-2 pt-3 border-t border-neutral-100">
-                    <label className="block text-xs font-semibold">โควตคำคม (Manifesto Quote)</label>
-                    <textarea
-                      rows={2}
-                      maxLength={240}
-                      value={settingsDraft.manifestoQuote}
-                      onChange={(e) =>
-                        setSettingsDraft({ ...settingsDraft, manifestoQuote: e.target.value })
-                      }
-                      className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#FAFAFA] border border-black/[0.08] text-sm"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-neutral-100">
-                    <div className="space-y-1.5">
-                      <label className="block text-xs font-medium">แบนเนอร์ — เว็บไซต์ (Kicker)</label>
-                      <input
-                        type="text"
-                        maxLength={80}
-                        value={settingsDraft.bannerKicker}
-                        onChange={(e) =>
-                          setSettingsDraft({ ...settingsDraft, bannerKicker: e.target.value })
-                        }
-                        className="w-full px-3.5 py-2 rounded-[10px] bg-[#FAFAFA] border border-black/[0.08] text-xs"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <label className="block text-xs font-medium">แบนเนอร์ — บรรทัดที่ 1</label>
-                      <input
-                        type="text"
-                        maxLength={60}
-                        value={settingsDraft.bannerLineOne}
-                        onChange={(e) =>
-                          setSettingsDraft({ ...settingsDraft, bannerLineOne: e.target.value })
-                        }
-                        className="w-full px-3.5 py-2 rounded-[10px] bg-[#FAFAFA] border border-black/[0.08] text-xs font-bold"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <label className="block text-xs font-medium">แบนเนอร์ — บรรทัดที่ 2</label>
-                      <input
-                        type="text"
-                        maxLength={60}
-                        value={settingsDraft.bannerLineTwoPrefix}
-                        onChange={(e) =>
-                          setSettingsDraft({
-                            ...settingsDraft,
-                            bannerLineTwoPrefix: e.target.value,
-                          })
-                        }
-                        className="w-full px-3.5 py-2 rounded-[10px] bg-[#FAFAFA] border border-black/[0.08] text-xs font-bold"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <label className="block text-xs font-medium">แบนเนอร์ — คำเน้นสีม่วง</label>
-                      <input
-                        type="text"
-                        maxLength={30}
-                        value={settingsDraft.bannerLineTwoAccent}
-                        onChange={(e) =>
-                          setSettingsDraft({
-                            ...settingsDraft,
-                            bannerLineTwoAccent: e.target.value,
-                          })
-                        }
-                        className="w-full px-3.5 py-2 rounded-[10px] bg-[#FAFAFA] border border-black/[0.08] text-xs font-bold text-[#7C3AED]"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <label className="block text-xs font-medium">เครดิตรูปภาพเริ่มต้น</label>
-                      <input
-                        type="text"
-                        maxLength={60}
-                        value={settingsDraft.defaultPhotoCredit}
-                        onChange={(e) =>
-                          setSettingsDraft({
-                            ...settingsDraft,
-                            defaultPhotoCredit: e.target.value,
-                          })
-                        }
-                        className="w-full px-3.5 py-2 rounded-[10px] bg-[#FAFAFA] border border-black/[0.08] text-xs"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <label className="block text-xs font-medium">ลิขสิทธิ์ท้ายเว็บ (Footer)</label>
-                      <input
-                        type="text"
-                        maxLength={140}
-                        value={settingsDraft.footerCopyright}
-                        onChange={(e) =>
-                          setSettingsDraft({
-                            ...settingsDraft,
-                            footerCopyright: e.target.value,
-                          })
-                        }
-                        className="w-full px-3.5 py-2 rounded-[10px] bg-[#FAFAFA] border border-black/[0.08] text-xs"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="pt-4 border-t border-neutral-100 flex items-center justify-between gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setSettingsDraft(DEFAULT_SITE_SETTINGS)}
-                      className="px-4 py-2 rounded-[10px] border border-black/[0.1] text-xs font-medium cursor-pointer inline-flex items-center gap-1.5"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      <span>คืนค่าเริ่มต้น</span>
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={savingSettings}
-                      className="px-6 py-2.5 rounded-[10px] bg-[#111111] hover:bg-[#7C3AED] text-white text-xs font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
-                    >
-                      <Save className="w-4 h-4" />
-                      <span>{savingSettings ? 'กำลังบันทึก...' : 'บันทึกการตั้งค่า'}</span>
-                    </button>
-                  </div>
-                </form>
-
-                {/* Team Admin Roles */}
-                <div className="space-y-5">
-                  <div className="space-y-1">
-                    <h2 className="text-xl font-bold text-[#111111]">จัดการทีมงานและยศแอดมิน</h2>
-                    <p className="text-xs text-neutral-500">
-                      บัญชีของคุณ: {user.email} (UID: {user.uid})
-                    </p>
-                  </div>
-
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+                  {/* Left: Website Settings Form */}
                   <form
-                    onSubmit={handleGrantAdminRole}
-                    className="bg-white border border-black/[0.08] rounded-[24px] p-6 space-y-4"
+                    onSubmit={handleSaveSettingsForm}
+                    className="lg:col-span-7 bg-white border border-black/[0.08] rounded-[24px] p-6 sm:p-8 space-y-6"
                   >
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <input
-                        type="text"
-                        required
-                        value={newAdminUid}
-                        onChange={(e) => setNewAdminUid(e.target.value)}
-                        placeholder="Firebase UID"
-                        className="px-3.5 py-2.5 rounded-[12px] bg-[#FAFAFA] border border-black/[0.08] text-xs"
-                      />
-                      <input
-                        type="email"
-                        required
-                        value={newAdminEmail}
-                        onChange={(e) => setNewAdminEmail(e.target.value)}
-                        placeholder="อีเมล Google"
-                        className="px-3.5 py-2.5 rounded-[12px] bg-[#FAFAFA] border border-black/[0.08] text-xs"
-                      />
-                      <input
-                        type="text"
-                        value={newAdminName}
-                        onChange={(e) => setNewAdminName(e.target.value)}
-                        placeholder="ชื่อเรียก"
-                        className="px-3.5 py-2.5 rounded-[12px] bg-[#FAFAFA] border border-black/[0.08] text-xs"
+                    <div>
+                      <h2 className="text-base font-bold text-[#111111]">
+                        แบรนด์ ข้อความ และโซเชียลมีเดีย
+                      </h2>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-medium text-neutral-700">ชื่อเมนูข่าวล่าสุด</label>
+                        <input
+                          type="text"
+                          maxLength={40}
+                          value={settingsDraft.navStoryLabel}
+                          onChange={(e) =>
+                            setSettingsDraft({ ...settingsDraft, navStoryLabel: e.target.value })
+                          }
+                          className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#FAFAFA] focus:bg-white border border-black/[0.08] text-xs sm:text-sm focus:outline-none focus:border-[#7C3AED]"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-medium text-neutral-700">ข้อความแถวบน Marquee</label>
+                        <input
+                          type="text"
+                          maxLength={60}
+                          value={settingsDraft.marqueeTopText}
+                          onChange={(e) =>
+                            setSettingsDraft({ ...settingsDraft, marqueeTopText: e.target.value })
+                          }
+                          className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#FAFAFA] focus:bg-white border border-black/[0.08] text-xs sm:text-sm focus:outline-none focus:border-[#7C3AED]"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-medium text-neutral-700">ลิงก์ X (Twitter)</label>
+                        <input
+                          type="url"
+                          maxLength={300}
+                          value={settingsDraft.socialXUrl}
+                          onChange={(e) =>
+                            setSettingsDraft({ ...settingsDraft, socialXUrl: e.target.value })
+                          }
+                          className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#FAFAFA] focus:bg-white border border-black/[0.08] text-xs sm:text-sm focus:outline-none focus:border-[#7C3AED]"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-medium text-neutral-700">ลิงก์ Instagram</label>
+                        <input
+                          type="url"
+                          maxLength={300}
+                          value={settingsDraft.socialInstagramUrl}
+                          onChange={(e) =>
+                            setSettingsDraft({
+                              ...settingsDraft,
+                              socialInstagramUrl: e.target.value,
+                            })
+                          }
+                          className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#FAFAFA] focus:bg-white border border-black/[0.08] text-xs sm:text-sm focus:outline-none focus:border-[#7C3AED]"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-2 pt-4 border-t border-neutral-100">
+                      <label className="block text-xs font-semibold text-neutral-700">โควตคำคม (Manifesto Quote)</label>
+                      <textarea
+                        rows={2}
+                        maxLength={240}
+                        value={settingsDraft.manifestoQuote}
+                        onChange={(e) =>
+                          setSettingsDraft({ ...settingsDraft, manifestoQuote: e.target.value })
+                        }
+                        className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#FAFAFA] focus:bg-white border border-black/[0.08] text-sm focus:outline-none focus:border-[#7C3AED]"
                       />
                     </div>
-                    <div className="flex justify-end">
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-neutral-100">
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-medium text-neutral-700">แบนเนอร์ — เว็บไซต์ (Kicker)</label>
+                        <input
+                          type="text"
+                          maxLength={80}
+                          value={settingsDraft.bannerKicker}
+                          onChange={(e) =>
+                            setSettingsDraft({ ...settingsDraft, bannerKicker: e.target.value })
+                          }
+                          className="w-full px-3.5 py-2 rounded-[10px] bg-[#FAFAFA] focus:bg-white border border-black/[0.08] text-xs focus:outline-none focus:border-[#7C3AED]"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-medium text-neutral-700">แบนเนอร์ — บรรทัดที่ 1</label>
+                        <input
+                          type="text"
+                          maxLength={60}
+                          value={settingsDraft.bannerLineOne}
+                          onChange={(e) =>
+                            setSettingsDraft({ ...settingsDraft, bannerLineOne: e.target.value })
+                          }
+                          className="w-full px-3.5 py-2 rounded-[10px] bg-[#FAFAFA] focus:bg-white border border-black/[0.08] text-xs font-bold focus:outline-none focus:border-[#7C3AED]"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-medium text-neutral-700">แบนเนอร์ — บรรทัดที่ 2</label>
+                        <input
+                          type="text"
+                          maxLength={60}
+                          value={settingsDraft.bannerLineTwoPrefix}
+                          onChange={(e) =>
+                            setSettingsDraft({
+                              ...settingsDraft,
+                              bannerLineTwoPrefix: e.target.value,
+                            })
+                          }
+                          className="w-full px-3.5 py-2 rounded-[10px] bg-[#FAFAFA] focus:bg-white border border-black/[0.08] text-xs font-bold focus:outline-none focus:border-[#7C3AED]"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-medium text-neutral-700">แบนเนอร์ — คำเน้นสีม่วง</label>
+                        <input
+                          type="text"
+                          maxLength={30}
+                          value={settingsDraft.bannerLineTwoAccent}
+                          onChange={(e) =>
+                            setSettingsDraft({
+                              ...settingsDraft,
+                              bannerLineTwoAccent: e.target.value,
+                            })
+                          }
+                          className="w-full px-3.5 py-2 rounded-[10px] bg-[#FAFAFA] focus:bg-white border border-black/[0.08] text-xs font-bold text-[#7C3AED] focus:outline-none focus:border-[#7C3AED]"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-medium text-neutral-700">เครดิตรูปภาพเริ่มต้น</label>
+                        <input
+                          type="text"
+                          maxLength={60}
+                          value={settingsDraft.defaultPhotoCredit}
+                          onChange={(e) =>
+                            setSettingsDraft({
+                              ...settingsDraft,
+                              defaultPhotoCredit: e.target.value,
+                            })
+                          }
+                          className="w-full px-3.5 py-2 rounded-[10px] bg-[#FAFAFA] focus:bg-white border border-black/[0.08] text-xs focus:outline-none focus:border-[#7C3AED]"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-medium text-neutral-700">ลิขสิทธิ์ท้ายเว็บ (Footer)</label>
+                        <input
+                          type="text"
+                          maxLength={140}
+                          value={settingsDraft.footerCopyright}
+                          onChange={(e) =>
+                            setSettingsDraft({
+                              ...settingsDraft,
+                              footerCopyright: e.target.value,
+                            })
+                          }
+                          className="w-full px-3.5 py-2 rounded-[10px] bg-[#FAFAFA] focus:bg-white border border-black/[0.08] text-xs focus:outline-none focus:border-[#7C3AED]"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="pt-4 border-t border-neutral-100 flex items-center justify-between gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setSettingsDraft(DEFAULT_SITE_SETTINGS)}
+                        className="px-4 py-2 rounded-[10px] border border-black/[0.1] hover:border-[#111111] text-xs font-medium cursor-pointer inline-flex items-center gap-1.5 transition-colors"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>คืนค่าเริ่มต้น</span>
+                      </button>
                       <button
                         type="submit"
-                        disabled={savingAdminRole}
-                        className="px-5 py-2 rounded-[10px] bg-[#111111] hover:bg-[#7C3AED] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                        disabled={savingSettings}
+                        className="px-6 py-2.5 rounded-[10px] bg-[#111111] hover:bg-[#7C3AED] text-white text-xs font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
                       >
-                        <UserPlus className="w-3.5 h-3.5" />
-                        <span>{savingAdminRole ? 'กำลังบันทึก...' : 'มอบยศแอดมิน'}</span>
+                        <Save className="w-4 h-4" />
+                        <span>{savingSettings ? 'กำลังบันทึก...' : 'บันทึกการตั้งค่า'}</span>
                       </button>
                     </div>
                   </form>
 
-                  <div className="bg-white border border-black/[0.08] rounded-[24px] divide-y divide-neutral-100 overflow-hidden">
-                    {loadingAdmins ? (
-                      <div className="p-6 text-xs text-neutral-500 text-center">กำลังโหลด...</div>
-                    ) : (
-                      adminProfiles.map((profile) => {
-                        const isPrimary =
-                          profile.email === ADMIN_BOOTSTRAP_EMAIL || profile.uid === user.uid;
-                        return (
-                          <div
-                            key={profile.uid}
-                            className="px-5 py-4 flex flex-wrap items-center justify-between gap-3"
-                          >
-                            <div className="min-w-0">
-                              <div className="text-sm font-semibold text-[#111111]">
-                                {profile.displayName || profile.email}
-                              </div>
-                              <div className="text-[11px] text-neutral-500">
-                                {profile.email} · <span className="font-mono">{profile.uid}</span>
-                              </div>
-                            </div>
-                            {isPrimary ? (
-                              <span className="text-xs font-medium text-[#7C3AED]">แอดมินหลัก</span>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => handleRevokeAdminRole(profile.uid)}
-                                className="px-3 py-1.5 rounded-[10px] border border-red-200 hover:bg-red-50 text-xs font-medium text-red-600 cursor-pointer"
+                  {/* Right: Live Quote & Banner Preview + Team Admin Roles */}
+                  <div className="lg:col-span-5 space-y-6">
+                    {/* Live Preview of Quote & Banner */}
+                    <div className="p-6 rounded-[24px] bg-[#FAFAFA] border border-black/[0.07] text-center space-y-3">
+                      <div className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-neutral-400">
+                        ตัวอย่างโควตและแบนเนอร์ท้ายเว็บ
+                      </div>
+                      <p className="text-base font-bold text-[#111111] whitespace-pre-line">
+                        {settingsDraft.manifestoQuote}
+                      </p>
+                      <div className="pt-2 border-t border-neutral-200/70 space-y-0.5">
+                        <div className="text-[10px] font-semibold tracking-widest text-neutral-500 uppercase">
+                          {settingsDraft.bannerKicker}
+                        </div>
+                        <div className="text-xl font-black text-[#111111]">
+                          {settingsDraft.bannerLineOne}
+                        </div>
+                        <div className="text-lg font-extrabold text-[#111111]">
+                          {settingsDraft.bannerLineTwoPrefix}{' '}
+                          <span className="text-[#7C3AED]">{settingsDraft.bannerLineTwoAccent}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Team Admin Roles */}
+                    <div className="bg-white border border-black/[0.08] rounded-[24px] p-6 space-y-5">
+                      <div>
+                        <h2 className="text-base font-bold text-[#111111]">จัดการทีมงานและยศแอดมิน</h2>
+                        <p className="text-xs text-neutral-500 mt-1 truncate">
+                          บัญชีของคุณ: {user.email}
+                        </p>
+                      </div>
+
+                      <form onSubmit={handleGrantAdminRole} className="space-y-3">
+                        <input
+                          type="text"
+                          required
+                          value={newAdminUid}
+                          onChange={(e) => setNewAdminUid(e.target.value)}
+                          placeholder="Firebase UID"
+                          className="w-full px-3.5 py-2.5 rounded-[11px] bg-[#FAFAFA] focus:bg-white border border-black/[0.08] text-xs focus:outline-none focus:border-[#7C3AED]"
+                        />
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <input
+                            type="email"
+                            required
+                            value={newAdminEmail}
+                            onChange={(e) => setNewAdminEmail(e.target.value)}
+                            placeholder="อีเมล Google"
+                            className="w-full px-3.5 py-2.5 rounded-[11px] bg-[#FAFAFA] focus:bg-white border border-black/[0.08] text-xs focus:outline-none focus:border-[#7C3AED]"
+                          />
+                          <input
+                            type="text"
+                            value={newAdminName}
+                            onChange={(e) => setNewAdminName(e.target.value)}
+                            placeholder="ชื่อเรียก"
+                            className="w-full px-3.5 py-2.5 rounded-[11px] bg-[#FAFAFA] focus:bg-white border border-black/[0.08] text-xs focus:outline-none focus:border-[#7C3AED]"
+                          />
+                        </div>
+                        <button
+                          type="submit"
+                          disabled={savingAdminRole}
+                          className="w-full py-2.5 px-4 rounded-[11px] bg-[#111111] hover:bg-[#7C3AED] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                        >
+                          <UserPlus className="w-3.5 h-3.5" />
+                          <span>{savingAdminRole ? 'กำลังบันทึก...' : 'มอบยศแอดมิน'}</span>
+                        </button>
+                      </form>
+
+                      <div className="border-t border-neutral-100 divide-y divide-neutral-100">
+                        {loadingAdmins ? (
+                          <div className="py-5 text-xs text-neutral-500 text-center">กำลังโหลด...</div>
+                        ) : (
+                          adminProfiles.map((profile) => {
+                            const isPrimary =
+                              profile.email === ADMIN_BOOTSTRAP_EMAIL || profile.uid === user.uid;
+                            return (
+                              <div
+                                key={profile.uid}
+                                className="py-3.5 flex items-center justify-between gap-3"
                               >
-                                ถอดสิทธิ์
-                              </button>
-                            )}
-                          </div>
-                        );
-                      })
-                    )}
+                                <div className="min-w-0">
+                                  <div className="text-sm font-semibold text-[#111111] truncate">
+                                    {profile.displayName || profile.email}
+                                  </div>
+                                  <div className="text-[11px] text-neutral-500 truncate">
+                                    {profile.email}
+                                  </div>
+                                </div>
+                                {isPrimary ? (
+                                  <span className="text-xs font-medium text-[#7C3AED] shrink-0">แอดมินหลัก</span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRevokeAdminRole(profile.uid)}
+                                    className="px-3 py-1.5 rounded-[9px] border border-red-200 hover:bg-red-50 text-xs font-medium text-red-600 cursor-pointer shrink-0"
+                                  >
+                                    ถอดสิทธิ์
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })
+                        )}
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -3323,22 +3378,22 @@ const CategoryRowEditor: React.FC<{
   return (
     <div className="p-4 sm:px-6 flex flex-col md:flex-row md:items-center justify-between gap-3">
       <div className="flex-1 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
-        <div className="sm:col-span-5">
+        <div className="sm:col-span-6">
           <input
             type="text"
             maxLength={80}
             value={labelInput}
             onChange={(e) => setLabelInput(e.target.value)}
             aria-label={`เปลี่ยนชื่อหมวดหมู่ ${category.label}`}
-            className="w-full px-3 py-2 rounded-[10px] bg-[#FAFAFA] focus:bg-white border border-black/[0.08] text-xs sm:text-sm font-semibold text-[#111111] focus:outline-none focus:border-[#7C3AED]"
+            className="w-full px-3.5 py-2 rounded-[10px] bg-[#FAFAFA] focus:bg-white border border-black/[0.08] text-xs sm:text-sm font-semibold text-[#111111] focus:outline-none focus:border-[#7C3AED]"
           />
         </div>
-        <div className="sm:col-span-5">
+        <div className="sm:col-span-6">
           <select
             value={placementInput}
             onChange={(e) => setPlacementInput(e.target.value as CategoryPlacement)}
             aria-label={`ตำแหน่งแสดงของ ${category.label}`}
-            className="w-full px-3 py-2 rounded-[10px] bg-[#FAFAFA] focus:bg-white border border-black/[0.08] text-xs text-neutral-700 focus:outline-none focus:border-[#7C3AED]"
+            className="w-full px-3.5 py-2 rounded-[10px] bg-[#FAFAFA] focus:bg-white border border-black/[0.08] text-xs text-neutral-700 focus:outline-none focus:border-[#7C3AED]"
           >
             {PLACEMENT_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -3346,9 +3401,6 @@ const CategoryRowEditor: React.FC<{
               </option>
             ))}
           </select>
-        </div>
-        <div className="sm:col-span-2 text-[11px] font-mono text-neutral-400 truncate">
-          {category.id}
         </div>
       </div>
 
